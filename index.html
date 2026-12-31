@@ -1,0 +1,3498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy new year Bunny ♡</title>
+
+  <!-- Optional Google Fonts with graceful offline system fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 (zero fragile addons — custom GLSL shaders inline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #000000;
+      color: #fff0f6;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Layer 1: 2D Canvas (Frames A, B, C, and 1–3 luminous glow scenes) */
+    #canvas2d {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #000000;
+      pointer-events: none;
+    }
+
+    /* Layer 2: WebGL Three.js Canvas (3D Butterfly in Frames 1–3 + 3D Voxel Bouquet in Frames 4–5) */
+    #canvasGL {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: transparent;
+      cursor: default;
+    }
+
+    #canvasGL.orbitable {
+      cursor: grab;
+    }
+    #canvasGL.orbitable:active {
+      cursor: grabbing;
+    }
+
+    /* Frame A HTML Countdown Overlay (crisp tabular numerals) */
+    #lockOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 11vh;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    #lockOverlay.visible {
+      opacity: 1;
+    }
+
+    .countdown-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 22px);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 18px rgba(255, 110, 180, 0.55), 0 0 36px rgba(255, 70, 150, 0.28);
+    }
+
+    .cd-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: clamp(46px, 6.2vw, 76px);
+    }
+
+    .cd-num {
+      font-size: clamp(28px, 4.8vw, 52px);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: #fff2f8;
+    }
+
+    .cd-lbl {
+      margin-top: 6px;
+      font-size: clamp(9px, 1vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      color: rgba(255, 198, 224, 0.58);
+    }
+
+    .cd-colon {
+      font-size: clamp(24px, 4vw, 44px);
+      line-height: 0.96;
+      color: rgba(255, 148, 200, 0.65);
+      font-weight: 300;
+    }
+
+    .cd-sub {
+      margin-top: 14px;
+      font-size: clamp(11px, 1.3vw, 13px);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255, 214, 234, 0.54);
+    }
+
+    .cd-audio-hint {
+      margin-top: 10px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: rgba(255, 230, 244, 0.62);
+      text-shadow: 0 0 12px rgba(255, 120, 190, 0.6);
+      animation: hintPulse 2.4s ease-in-out infinite;
+      transition: opacity 0.5s ease;
+    }
+
+    .cd-audio-hint.hidden {
+      opacity: 0;
+      animation: none;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.88; }
+    }
+
+    /* Quiet orbit hint visible only during Frame 4 hold */
+    #orbitHint {
+      position: fixed;
+      left: 50%;
+      bottom: 68px;
+      transform: translateX(-50%);
+      z-index: 4;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 224, 240, 0.55);
+      background: rgba(10, 10, 16, 0.48);
+      border: 1px solid rgba(255, 200, 228, 0.18);
+      padding: 4px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #orbitHint.visible {
+      opacity: 1;
+    }
+
+    /* Minimalist corner audio mute/unmute toggle */
+    #muteBtn {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 10;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 200, 228, 0.24);
+      background: rgba(16, 12, 22, 0.62);
+      color: rgba(255, 226, 240, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+
+    #muteBtn:hover {
+      background: rgba(255, 133, 192, 0.22);
+      border-color: rgba(255, 190, 222, 0.5);
+      color: #ffffff;
+    }
+
+    #muteBtn:active {
+      transform: scale(0.92);
+    }
+
+    /* Layer 3: Discreet auto-hiding dev HUD strip */
+    #hud {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(14, 10, 20, 0.78);
+      border: 1px solid rgba(255, 196, 226, 0.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+      z-index: 9;
+      max-width: calc(100vw - 110px);
+    }
+
+    #hud.dev-active.visible {
+      visibility: visible;
+      opacity: 0.96;
+      pointer-events: auto;
+    }
+
+    .hud-dev-badge {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 133, 192, 0.22);
+      border: 1px solid rgba(255, 168, 212, 0.45);
+      color: #ffd6ea;
+      margin-right: 2px;
+      flex-shrink: 0;
+    }
+
+    #devToast {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 20;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(16, 12, 22, 0.86);
+      border: 1px solid rgba(255, 168, 212, 0.38);
+      color: #ffe6f2;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    #devToast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255, 230, 242, 0.92);
+      cursor: pointer;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 184, 217, 0.2);
+      color: #ffffff;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.9);
+    }
+
+    .hud-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-sep {
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 210, 232, 0.22);
+      margin: 0 2px;
+    }
+
+    .hud-dot {
+      appearance: none;
+      border: 1px solid rgba(255, 200, 225, 0.38);
+      background: transparent;
+      color: rgba(255, 220, 238, 0.72);
+      font-size: 10px;
+      font-weight: 600;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .hud-dot.active {
+      background: #ff85c0;
+      border-color: #ffe6f2;
+      color: #160610;
+      transform: scale(1.1);
+      box-shadow: 0 0 10px rgba(255, 120, 190, 0.9);
+    }
+
+    .hud-label {
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      color: rgba(255, 224, 238, 0.88);
+      font-variant-numeric: tabular-nums;
+      min-width: 44px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .hud-progress-track {
+      width: 92%;
+      height: 2px;
+      border-radius: 99px;
+      background: rgba(255, 210, 232, 0.16);
+      overflow: hidden;
+    }
+
+    .hud-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #ff99cc, #ffe6f2);
+      border-radius: 99px;
+      transition: width 0.08s linear;
+    }
+
+    #webglFallback {
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      color: #ffd6ea;
+      text-align: center;
+      padding: 24px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <!-- Layer 1: 2D Luminous Glow Canvas (Frames A, B, C, 1–3) -->
+  <canvas id="canvas2d"></canvas>
+
+  <!-- Layer 2: WebGL 3D Canvas (3D Butterfly in Frames 1–3 + 3D Voxel Bouquet in Frames 4–5) -->
+  <canvas id="canvasGL"></canvas>
+
+  <!-- Frame A: Crisp tabular countdown beneath the canvas heart lock -->
+  <div id="lockOverlay" aria-live="polite">
+    <div class="countdown-row">
+      <div class="cd-unit"><span class="cd-num" id="cdDays">00</span><span class="cd-lbl">DAYS</span></div>
+      <span class="cd-colon">:</span>
+      <div class="cd-unit"><span class="cd-num" id="cdHrs">00</span><span class="cd-lbl">HRS</span></div>
+      <span class="cd-colon">:</span>
+      <div class="cd-unit"><span class="cd-num" id="cdMin">00</span><span class="cd-lbl">MIN</span></div>
+      <span class="cd-colon">:</span>
+      <div class="cd-unit"><span class="cd-num" id="cdSec">00</span><span class="cd-lbl">SEC</span></div>
+    </div>
+    <div class="cd-sub">until 2027 in Malaysia</div>
+    <div class="cd-audio-hint" id="audioHint">click the lock to listen</div>
+  </div>
+
+  <!-- Subtle orbit instruction shown only during Frame 4 hold -->
+  <div id="orbitHint">Drag to orbit 3D</div>
+
+  <!-- Minimalist corner mute/unmute toggle -->
+  <button id="muteBtn" title="Mute / Unmute Audio" aria-label="Mute or Unmute Audio">
+    <svg id="iconSoundOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <svg id="iconSoundOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+  <!-- Layer 3: Discreet auto-hiding preview/navigation strip (hidden unless A+B Dev Mode is active) -->
+  <div id="hud" aria-label="Playback controls">
+    <div class="hud-row">
+      <span class="hud-dev-badge">DEV</span>
+      <button id="btnToggle" class="hud-btn" title="Play / Pause (Space)" aria-label="Play or Pause">
+        <svg id="iconPause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <svg id="iconPlay" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+          <path d="M8 5v14l11-7z"></path>
+        </svg>
+      </button>
+      <button id="btnReplay" class="hud-btn" title="Replay Loop (R)" aria-label="Replay">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+      <div class="hud-dots" id="hudDots">
+        <button class="hud-dot" data-frame="A" title="Frame A: Lock & Countdown">A</button>
+        <button class="hud-dot" data-frame="B" title="Frame B: Key Unlock & Explosion">B</button>
+        <button class="hud-dot" data-frame="C" title="Frame C: Firework Lyrics">C</button>
+        <span class="hud-sep"></span>
+        <button class="hud-dot" data-frame="1" title="Frame 1: Entry & Dense Meadow">1</button>
+        <button class="hud-dot" data-frame="2" title="Frame 2: Fireworks & Dot Text">2</button>
+        <button class="hud-dot" data-frame="3" title="Frame 3: 3D Butterfly Wipe">3</button>
+        <button class="hud-dot" data-frame="4" title="Frame 4: 3D WebGL Bouquet (40s)">4</button>
+        <button class="hud-dot" data-frame="5" title="Frame 5: Reverse Disintegrate">5</button>
+      </div>
+      <span id="hudLabel" class="hud-label">A</span>
+    </div>
+    <div class="hud-progress-track">
+      <div id="hudProgress" class="hud-progress-fill"></div>
+    </div>
+  </div>
+
+  <div id="devToast" role="status" aria-live="polite"></div>
+
+  <div id="webglFallback">
+    WebGL is required to display the 3D butterfly and bouquet.<br />
+    Please enable hardware acceleration or try a modern browser.
+  </div>
+
+  <script>
+    /* =========================================================================
+       USER CONFIGURATION (Drop index.html + intro.mp3 + lyrics.mp3 into GitHub Pages)
+       ========================================================================= */
+    const CONFIG = {
+      // Malaysia midnight (UTC+8). Evaluated offline against local clock via Date.now()
+      targetTimestamp: "2026-12-31T19:00:00+08:00",
+
+      // Audio files sitting in the same folder as index.html on GitHub Pages
+      introAudioSrc: "./intro.mp3",
+      lyricsAudioSrc: "./lyrics.mp3",
+
+      // Keep lyrics.mp3 playing organically past Frame C into Frames 1–5
+      continueLyricsSongIntoLoop: true,
+
+      // Duration (seconds) to hold on the completed 3D voxel bouquet (Frame 4)
+      bouquetHoldSeconds: 40,
+
+      // Lock on Frame A before targetTimestamp (unless ?preview=1 or ?frame=X is in URL)
+      lockBeforeTarget: true,
+
+      // EXACT 7 lyric lines for Frame C (triggered by lyricsAudio.currentTime or fallback timer)
+      lyricLines: [
+        { time: 1.0,  text: "I just want you" },
+        { time: 4.0,  text: "Touching my face" },
+        { time: 7.0,  text: "Look at my eyes" },
+        { time: 10.0, text: "Can you not see" },
+        { time: 13.0, text: "I just want you" },
+        { time: 16.0, text: "Look at my face" },
+        { time: 19.0, text: "Look at my eyes" }
+      ],
+
+      // Pause duration (seconds) after the 7th lyric spawns before transitioning to Frame 1
+      lyricsEndPaddingSec: 2.8,
+
+      // Main loop frame durations (ms)
+      durations: {
+        frameB: 2600,      // Key spawn, 90° unlock rotation, pink shatter explosion
+        frame1: 5800,      // Butterfly entry + dense 4-layer bloom + couple spawn
+        frame2: 9500,      // Outlined couple + 3-plane fireworks + dot-matrix text
+        frame3: 4400,      // 3D Butterfly swoops right-to-left wiping 2D canvas to black
+        frame4Build: 6500, // Bottom-up 3D WebGL voxel bouquet construction
+        frame4Hold: 40000, // Synced from bouquetHoldSeconds below
+        frame5: 5200,      // Reverse disintegration (butterfly bursts first!)
+        blackPause: 600    // Brief pure black pause before seamless restart to Frame 1
+      },
+
+      messageLine1: "Happy new year",
+      messageLine2: "Bunny",
+
+      colors: {
+        leftOutline: "#22d3ee",
+        leftOutlineCore: "#e0faff",
+        leftOutlineGlow: "#00c8ff",
+        rightOutline: "#c084fc",
+        rightOutlineCore: "#fae8ff",
+        rightOutlineGlow: "#d946ef"
+      }
+    };
+    CONFIG.durations.frame4Hold = CONFIG.bouquetHoldSeconds * 1000;
+
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. TARGET TIME, DEV MODE STATE & STATE MACHINE
+         ========================================================================= */
+      const targetMs = Date.parse(CONFIG.targetTimestamp);
+
+      // Strict Developer Mode: ONLY unlocks when holding A + B simultaneously
+      let devMode = false;
+      const pressedKeys = new Set();
+      let abLatched = false;
+
+      const MAIN_LOOP_TOTAL =
+        CONFIG.durations.frame1 +
+        CONFIG.durations.frame2 +
+        CONFIG.durations.frame3 +
+        CONFIG.durations.frame4Build +
+        CONFIG.durations.frame4Hold +
+        CONFIG.durations.frame5 +
+        CONFIG.durations.blackPause;
+
+      // Active high-level scene mode: "A" | "B" | "C" | "LOOP"
+      let sceneMode = "A";
+      let sceneStartTs = 0;      // performance.now() when current scene began
+      let frameAElapsedZero = 0; // brief 00:00:00:00 hold before launching Frame B
+      let timelineMs = 0;        // elapsed ms inside MAIN_LOOP (Frames 1–5)
+      let isPlaying = true;
+      let lastFrameTs = 0;
+      let prevLoopFrameIdx = -1;
+
+      /* =========================================================================
+         2. DETERMINISTIC PRNG & MATH HELPERS
+         ========================================================================= */
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeOutBack = (t) => {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const x = clamp(t);
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
+      const easeInOutCubic = (t) => {
+        const x = clamp(t);
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      };
+      const mixRGB = (c1, c2, t) => [
+        c1[0] + (c2[0] - c1[0]) * t,
+        c1[1] + (c2[1] - c1[1]) * t,
+        c1[2] + (c2[2] - c1[2]) * t
+      ];
+
+      /* =========================================================================
+         3. AUDIO ENGINE (Graceful Autoplay Unlock & Silent 404 Fallback)
+         ========================================================================= */
+      const introAudio = new Audio(CONFIG.introAudioSrc);
+      introAudio.loop = true;
+      introAudio.preload = "auto";
+      introAudio.volume = 0;
+
+      const lyricsAudio = new Audio(CONFIG.lyricsAudioSrc);
+      lyricsAudio.loop = false;
+      lyricsAudio.preload = "auto";
+      lyricsAudio.volume = 0;
+
+      let introAvailable = true;
+      let lyricsAvailable = true;
+      let audioUnlocked = false;
+      let isMuted = false;
+      let introFadeTimer = null;
+      let lyricsFadeTimer = null;
+
+      introAudio.addEventListener("error", () => { introAvailable = false; });
+      lyricsAudio.addEventListener("error", () => { lyricsAvailable = false; });
+
+      const audioHint = document.getElementById("audioHint");
+      const muteBtn = document.getElementById("muteBtn");
+      const iconSoundOn = document.getElementById("iconSoundOn");
+      const iconSoundOff = document.getElementById("iconSoundOff");
+
+      function clearFade(ref) {
+        if (ref) clearInterval(ref);
+        return null;
+      }
+
+      function fadeAudioVolume(audio, targetVol, durationMs, onDone) {
+        const steps = Math.max(1, Math.round(durationMs / 30));
+        const startVol = audio.volume;
+        let step = 0;
+        const timer = setInterval(() => {
+          step++;
+          const t = clamp(step / steps, 0, 1);
+          try { audio.volume = clamp(lerp(startVol, targetVol, t), 0, 1); } catch (_) {}
+          if (step >= steps) {
+            clearInterval(timer);
+            if (onDone) onDone();
+          }
+        }, 30);
+        return timer;
+      }
+
+      function unlockAndPrimeAudio() {
+        if (audioUnlocked) return;
+        audioUnlocked = true;
+        if (audioHint) audioHint.classList.add("hidden");
+
+        // Prime lyricsAudio silently so Frame C can play without autoplay block
+        if (lyricsAvailable && sceneMode !== "C" && sceneMode !== "LOOP") {
+          try {
+            lyricsAudio.muted = true;
+            const p = lyricsAudio.play();
+            if (p && p.then) {
+              p.then(() => {
+                lyricsAudio.pause();
+                lyricsAudio.currentTime = 0;
+                lyricsAudio.muted = isMuted;
+              }).catch(() => {
+                lyricsAudio.muted = isMuted;
+              });
+            }
+          } catch (_) {}
+        }
+
+        // Start intro.mp3 if we're on Frame A
+        if (sceneMode === "A" && introAvailable) {
+          startIntroAudio();
+        } else if (sceneMode === "C" && lyricsAvailable) {
+          startLyricsAudio();
+        }
+      }
+
+      function startIntroAudio() {
+        if (!introAvailable || !audioUnlocked) return;
+        introFadeTimer = clearFade(introFadeTimer);
+        try {
+          introAudio.muted = isMuted;
+          introAudio.volume = 0;
+          const p = introAudio.play();
+          if (p && p.catch) p.catch(() => {});
+          introFadeTimer = fadeAudioVolume(introAudio, isMuted ? 0 : 0.85, 800);
+        } catch (_) {}
+      }
+
+      function stopIntroAudioFast() {
+        introFadeTimer = clearFade(introFadeTimer);
+        try {
+          if (!introAudio.paused) {
+            introFadeTimer = fadeAudioVolume(introAudio, 0, 350, () => {
+              try { introAudio.pause(); introAudio.currentTime = 0; } catch (_) {}
+            });
+          }
+        } catch (_) {}
+      }
+
+      function startLyricsAudio() {
+        if (!lyricsAvailable || !audioUnlocked) return;
+        lyricsFadeTimer = clearFade(lyricsFadeTimer);
+        try {
+          lyricsAudio.muted = isMuted;
+          lyricsAudio.currentTime = 0;
+          lyricsAudio.volume = 0;
+          const p = lyricsAudio.play();
+          if (p && p.catch) p.catch(() => {});
+          lyricsFadeTimer = fadeAudioVolume(lyricsAudio, isMuted ? 0 : 0.92, 420);
+        } catch (_) {}
+      }
+
+      function stopLyricsAudioFade() {
+        lyricsFadeTimer = clearFade(lyricsFadeTimer);
+        try {
+          if (!lyricsAudio.paused) {
+            lyricsFadeTimer = fadeAudioVolume(lyricsAudio, 0, 1200, () => {
+              try { lyricsAudio.pause(); } catch (_) {}
+            });
+          }
+        } catch (_) {}
+      }
+
+      muteBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!audioUnlocked) {
+          unlockAndPrimeAudio();
+          return;
+        }
+        isMuted = !isMuted;
+        introAudio.muted = isMuted;
+        lyricsAudio.muted = isMuted;
+        iconSoundOn.style.display = isMuted ? "none" : "block";
+        iconSoundOff.style.display = isMuted ? "block" : "none";
+      });
+
+      // Any pointerdown unlocks audio seamlessly
+      window.addEventListener("pointerdown", () => {
+        if (!audioUnlocked) unlockAndPrimeAudio();
+      }, { passive: true });
+
+      /* =========================================================================
+         4. DUAL CANVAS & WEBGL INITIALIZATION
+         ========================================================================= */
+      const canvas2d = document.getElementById("canvas2d");
+      const ctx = canvas2d.getContext("2d", { alpha: false });
+      const canvasGL = document.getElementById("canvasGL");
+      const orbitHint = document.getElementById("orbitHint");
+      const lockOverlay = document.getElementById("lockOverlay");
+      const cdDays = document.getElementById("cdDays");
+      const cdHrs = document.getElementById("cdHrs");
+      const cdMin = document.getElementById("cdMin");
+      const cdSec = document.getElementById("cdSec");
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      let renderer, scene, camera;
+      try {
+        if (typeof THREE === "undefined") throw new Error("Three.js failed to load");
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvasGL,
+          alpha: true,
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(W, H, false);
+        renderer.setClearColor(0x000000, 0);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 80);
+        camera.position.set(0, 0.56, 2.35);
+      } catch (err) {
+        console.error("WebGL init error:", err);
+        document.getElementById("webglFallback").style.display = "flex";
+        return;
+      }
+
+      /* =========================================================================
+         5. FRAME A & B: HEART LOCK, COUNTDOWN, KEY UNLOCK & PINK EXPLOSION
+         ========================================================================= */
+      let lockDust = [];
+      let explosionSparks = [];
+      let explosionHearts = [];
+      let explosionRings = [];
+      let keySparkTrail = [];
+      let frameBExploded = false;
+
+      function initLockDust() {
+        const rand = mulberry32(202701);
+        lockDust = [];
+        for (let i = 0; i < 64; i++) {
+          lockDust.push({
+            angle: rand() * Math.PI * 2,
+            dist: 0.78 + rand() * 0.68,
+            speed: (0.18 + rand() * 0.34) * (rand() < 0.5 ? 1 : -1),
+            size: 1.2 + rand() * 2.4,
+            phase: rand() * Math.PI * 2,
+            col: rand() < 0.5 ? "#ff99cc" : rand() < 0.8 ? "#c084fc" : "#67e8f9"
+          });
+        }
+      }
+
+      function traceHeartPath(cx, cy, size) {
+        ctx.beginPath();
+        const s = size / 16;
+        ctx.moveTo(cx, cy + s * 13.5);
+        ctx.bezierCurveTo(cx - s * 2.2, cy + s * 11.4, cx - s * 16.5, cy + s * 1.4, cx - s * 16.5, cy - s * 6.4);
+        ctx.bezierCurveTo(cx - s * 16.5, cy - s * 14.5, cx - s * 7.2, cy - s * 16.2, cx, cy - s * 7.6);
+        ctx.bezierCurveTo(cx + s * 7.2, cy - s * 16.2, cx + s * 16.5, cy - s * 14.5, cx + s * 16.5, cy - s * 6.4);
+        ctx.bezierCurveTo(cx + s * 16.5, cy + s * 1.4, cx + s * 2.2, cy + s * 11.4, cx, cy + s * 13.5);
+        ctx.closePath();
+      }
+
+      function drawHeartLock(cx, cy, size, timeSec, opts = {}) {
+        const {
+          shackleLift = 0,
+          shackleTilt = 0,
+          alpha = 1,
+          flash = 0,
+          audioPulse = 0,
+          keyholeGlow = 1
+        } = opts;
+        if (alpha <= 0.01) return;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Ambient radial rose halo behind lock
+        const haloR = size * (2.15 + audioPulse * 0.25);
+        const halo = ctx.createRadialGradient(cx, cy, size * 0.1, cx, cy, haloR);
+        halo.addColorStop(0, `rgba(255, 86, 178, ${0.28 + flash * 0.4})`);
+        halo.addColorStop(0.45, `rgba(192, 68, 224, ${0.12 + flash * 0.2})`);
+        halo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting shimmer dust
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const p of lockDust) {
+          const ang = p.angle + timeSec * p.speed;
+          const rx = Math.cos(ang) * size * p.dist * 1.25;
+          const ry = Math.sin(ang) * size * p.dist * 0.85;
+          const tw = 0.25 + 0.75 * Math.abs(Math.sin(timeSec * 2.2 + p.phase));
+          ctx.globalAlpha = alpha * tw * 0.72;
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(cx + rx, cy + ry, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Arched metallic pearl/rose-silver shackle
+        ctx.save();
+        const shW = size * 0.44;
+        const shH = size * 0.56;
+        const shBaseY = cy - size * 0.52 - shackleLift * size * 0.52;
+        if (shackleTilt !== 0) {
+          ctx.translate(cx - shW, shBaseY);
+          ctx.rotate(-shackleTilt);
+          ctx.translate(-(cx - shW), -shBaseY);
+        }
+        ctx.lineCap = "round";
+        // Outer glow
+        ctx.shadowColor = "#ff99cc";
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = "rgba(255, 200, 228, 0.55)";
+        ctx.lineWidth = size * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(cx - shW, shBaseY + size * 0.14);
+        ctx.lineTo(cx - shW, shBaseY - shH * 0.35);
+        ctx.arc(cx, shBaseY - shH * 0.35, shW, Math.PI, 0, false);
+        ctx.lineTo(cx + shW, shBaseY + size * 0.14 * (1 - shackleLift * 0.8));
+        ctx.stroke();
+
+        // Crisp pearl inner highlight
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = "#fff0f7";
+        ctx.lineWidth = size * 0.055;
+        ctx.stroke();
+        ctx.restore();
+
+        // Heart Body (dark velvet-black core + layered rose neon contour)
+        ctx.save();
+        traceHeartPath(cx, cy, size);
+        const coreGrad = ctx.createRadialGradient(cx, cy - size * 0.15, size * 0.05, cx, cy, size * 1.15);
+        coreGrad.addColorStop(0, `rgba(${Math.round(lerp(42, 255, flash))}, ${Math.round(lerp(12, 210, flash))}, ${Math.round(lerp(32, 236, flash))}, 0.96)`);
+        coreGrad.addColorStop(0.6, `rgba(${Math.round(lerp(18, 255, flash))}, ${Math.round(lerp(6, 120, flash))}, ${Math.round(lerp(18, 185, flash))}, 0.98)`);
+        coreGrad.addColorStop(1, "#050105");
+        ctx.fillStyle = coreGrad;
+        ctx.fill();
+
+        // Outer neon pink/magenta glow contour
+        ctx.shadowColor = "#ff2d8f";
+        ctx.shadowBlur = 32 + audioPulse * 14;
+        ctx.strokeStyle = "#ff4fa3";
+        ctx.lineWidth = Math.max(3, size * 0.052);
+        ctx.stroke();
+
+        // Mid hot-pink ring
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = "#ff99cc";
+        ctx.lineWidth = Math.max(2, size * 0.026);
+        ctx.stroke();
+
+        // Crisp white-pink specular edge
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#fff5fa";
+        ctx.lineWidth = Math.max(1, size * 0.011);
+        ctx.stroke();
+        ctx.restore();
+
+        // Delicate recessed keyhole in center
+        ctx.save();
+        const khY = cy - size * 0.06;
+        const khR = size * 0.13;
+        ctx.shadowColor = "#ffe4f2";
+        ctx.shadowBlur = 16 * keyholeGlow;
+        ctx.fillStyle = `rgba(255, 235, 245, ${0.85 * keyholeGlow})`;
+        ctx.beginPath();
+        ctx.arc(cx, khY, khR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx - khR * 0.55, khY + khR * 0.4);
+        ctx.lineTo(cx + khR * 0.55, khY + khR * 0.4);
+        ctx.lineTo(cx + khR * 0.95, khY + size * 0.28);
+        ctx.lineTo(cx - khR * 0.95, khY + size * 0.28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawOrnateKey(x, y, scale, rotationRad, alpha = 1) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotationRad);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Luminous rose-gold glow
+        ctx.shadowColor = "#ff6eb4";
+        ctx.shadowBlur = 22;
+        ctx.strokeStyle = "#ffc2e0";
+        ctx.lineWidth = 4.5;
+
+        // Shaft
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(36, 0);
+        ctx.stroke();
+
+        // Teeth
+        ctx.beginPath();
+        ctx.moveTo(22, 0);
+        ctx.lineTo(22, 13);
+        ctx.moveTo(31, 0);
+        ctx.lineTo(31, 10);
+        ctx.stroke();
+
+        // Heart-shaped bow handle on left end
+        ctx.save();
+        ctx.translate(-40, 0);
+        ctx.rotate(-Math.PI * 0.5);
+        traceHeartPath(0, 0, 15);
+        ctx.fillStyle = "rgba(255, 224, 240, 0.25)";
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Crisp white core highlight
+        ctx.shadowBlur = 4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(36, 0);
+        ctx.moveTo(22, 0);
+        ctx.lineTo(22, 12);
+        ctx.moveTo(31, 0);
+        ctx.lineTo(31, 9);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function spawnLockExplosion(cx, cy) {
+        explosionSparks = [];
+        explosionHearts = [];
+        explosionRings = [
+          { x: cx, y: cy, r: 10, maxR: Math.max(W, H) * 0.62, life: 1.0, col: "#fff0f7", lw: 6 },
+          { x: cx, y: cy, r: 8, maxR: Math.max(W, H) * 0.45, life: 0.85, col: "#ff66b2", lw: 4 },
+          { x: cx, y: cy, r: 6, maxR: Math.max(W, H) * 0.32, life: 0.72, col: "#c084fc", lw: 3 }
+        ];
+        const pal = ["#ffffff", "#fff0f7", "#ffb3d9", "#ff5da2", "#ff2d8f", "#f0abfc"];
+        for (let i = 0; i < 240; i++) {
+          const ang = (i / 240) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+          const spd = 120 + Math.random() * Math.max(W, H) * 0.52;
+          explosionSparks.push({
+            x: cx, y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: pal[Math.floor(Math.random() * pal.length)],
+            size: 1.6 + Math.random() * 3.6,
+            life: 0.9 + Math.random() * 1.1,
+            maxLife: 2.0,
+            drag: 0.955 + Math.random() * 0.02,
+            gravity: 65 + Math.random() * 55
+          });
+        }
+        for (let i = 0; i < 34; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 90 + Math.random() * 340;
+          explosionHearts.push({
+            x: cx, y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            size: 6 + Math.random() * 10,
+            rot: (Math.random() - 0.5) * 0.8,
+            vrot: (Math.random() - 0.5) * 1.8,
+            life: 1.0 + Math.random() * 1.1,
+            maxLife: 2.1,
+            col: Math.random() < 0.5 ? "#ff8ac2" : "#ffd6ea"
+          });
+        }
+      }
+
+      function updateAndDrawExplosion(dt) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let i = explosionRings.length - 1; i >= 0; i--) {
+          const rg = explosionRings[i];
+          rg.life -= dt * 1.15;
+          if (rg.life <= 0) { explosionRings.splice(i, 1); continue; }
+          const t = 1 - rg.life;
+          const r = lerp(10, rg.maxR, easeOutCubic(t));
+          ctx.globalAlpha = rg.life * 0.85;
+          ctx.strokeStyle = rg.col;
+          ctx.lineWidth = rg.lw * rg.life;
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        for (let i = explosionSparks.length - 1; i >= 0; i--) {
+          const sp = explosionSparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) { explosionSparks.splice(i, 1); continue; }
+          const px = sp.x, py = sp.y;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vx *= sp.drag;
+          sp.vy = sp.vy * sp.drag + sp.gravity * dt;
+          const lr = clamp(sp.life / sp.maxLife, 0, 1);
+          ctx.globalAlpha = lr;
+          ctx.strokeStyle = sp.color;
+          ctx.lineWidth = sp.size * (0.45 + 0.55 * lr);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(sp.x, sp.y);
+          ctx.stroke();
+        }
+
+        for (let i = explosionHearts.length - 1; i >= 0; i--) {
+          const h = explosionHearts[i];
+          h.life -= dt;
+          if (h.life <= 0) { explosionHearts.splice(i, 1); continue; }
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          h.vx *= 0.965;
+          h.vy += 45 * dt;
+          h.rot += h.vrot * dt;
+          const lr = clamp(h.life / h.maxLife, 0, 1);
+          ctx.save();
+          ctx.translate(h.x, h.y);
+          ctx.rotate(h.rot);
+          ctx.globalAlpha = lr * 0.9;
+          ctx.fillStyle = h.col;
+          ctx.shadowColor = "#ff4fa3";
+          ctx.shadowBlur = 12;
+          traceHeartPath(0, 0, h.size);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         6. FRAME C: 7 STAGGERED FIREWORK DOT-MATRIX LYRIC LINES
+         ========================================================================= */
+      let lyricDotLines = [];
+      let lyricEmbers = [];
+
+      function buildLyricDotLines() {
+        lyricDotLines = [];
+        // Playful staggered horizontal centers optimized for laptop screen (all 7 visible at once)
+        const xOffsets = [0.36, 0.54, 0.42, 0.58, 0.38, 0.56, 0.46];
+        const fontSize = clamp(Math.min(H * 0.056, W * 0.044), 22, 46);
+        const fontFamily = `'Dancing Script', 'Brush Script MT', 'Segoe Script', cursive`;
+
+        // Cohesive soft pinkish-white palette so strokes stay smooth and legible
+        const palette = ["#fff8fb", "#fff0f6", "#ffe3ef", "#ffd1e6"];
+        const rand = mulberry32(772027);
+
+        CONFIG.lyricLines.forEach((entry, idx) => {
+          const off = document.createElement("canvas");
+          const pad = 40;
+          const octx = off.getContext("2d");
+          octx.font = `700 ${fontSize}px ${fontFamily}`;
+          const tw = Math.ceil(octx.measureText(entry.text).width);
+          off.width = Math.max(120, tw + pad * 2);
+          off.height = Math.ceil(fontSize * 1.65);
+
+          octx.font = `700 ${fontSize}px ${fontFamily}`;
+          octx.textAlign = "center";
+          octx.textBaseline = "middle";
+          octx.fillStyle = "#ffffff";
+          octx.strokeStyle = "#ffffff";
+          octx.lineWidth = Math.max(0.8, fontSize * 0.022);
+          octx.strokeText(entry.text, off.width * 0.5, off.height * 0.5);
+          octx.fillText(entry.text, off.width * 0.5, off.height * 0.5);
+
+          const img = octx.getImageData(0, 0, off.width, off.height).data;
+          const dots = [];
+          const step = Math.max(2, Math.floor(fontSize / 16));
+
+          const targetY = H * lerp(0.115, 0.855, idx / Math.max(1, CONFIG.lyricLines.length - 1));
+          const rawCX = W * xOffsets[idx % xOffsets.length];
+          const halfW = tw * 0.5;
+          const targetCX = clamp(rawCX, W * 0.09 + halfW, W * 0.91 - halfW);
+
+          for (let y = 0; y < off.height; y += step) {
+            for (let x = 0; x < off.width; x += step) {
+              const a = img[(y * off.width + x) * 4 + 3];
+              if (a > 120) {
+                const tx = targetCX + (x - off.width * 0.5) + (rand() - 0.5) * 0.4;
+                const ty = targetY + (y - off.height * 0.5) + (rand() - 0.5) * 0.4;
+                const col = palette[Math.floor(rand() * palette.length)];
+                const dx = tx - targetCX;
+                const dy = ty - targetY;
+                dots.push({
+                  tx, ty,
+                  sx: targetCX + dx * 0.22 + (rand() - 0.5) * 10,
+                  sy: targetY + dy * 0.22 + (rand() - 0.5) * 8,
+                  color: col,
+                  r: 0.78 + rand() * 0.42,
+                  twinklePhase: rand() * Math.PI * 2,
+                  twinkleSpeed: 1.5 + rand() * 2.2,
+                  driftX: (rand() - 0.5) * 14,
+                  driftY: 12 + rand() * 24
+                });
+              }
+            }
+          }
+
+          // Smooth fractional stride avoids harsh row/column gaps in cursive curves
+          const maxDots = 1150;
+          let pruned = dots;
+          if (dots.length > maxDots) {
+            pruned = [];
+            const stride = dots.length / maxDots;
+            for (let f = 0; f < dots.length; f += stride) {
+              pruned.push(dots[Math.floor(f)]);
+            }
+          }
+
+          lyricDotLines.push({
+            time: entry.time,
+            text: entry.text,
+            cx: targetCX,
+            cy: targetY,
+            fontSize,
+            fontFamily,
+            dots: pruned
+          });
+        });
+      }
+
+      /* =========================================================================
+         7. 2D CANVAS: OFF-SCREEN SPRITES, DENSE MEADOW, TEXT DOTS & FIREWORKS
+         ========================================================================= */
+      let flowerSprites = {};
+      let glowOrbs = {};
+      let flowers = [];
+      let grassBlades = [];
+      let pollenSpecks = [];
+      let ambientStars = [];
+      let textDots = [];
+      let textBounds = { cx: 0, cy: 0, w: 0, h: 0 };
+      let textBurstOrigin = { x: 0, y: 0 };
+      let textEmbers = [];
+      let fireworks = [];
+      let fwSparks = [];
+      let lastSideFwMs = -9999;
+      let lastBgFwMs = -9999;
+
+      function createGlowOrb(r, g, b, size = 64) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext("2d");
+        const half = size * 0.5;
+        const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, "rgba(255,255,255,0.95)");
+        grad.addColorStop(0.2, `rgba(${r},${g},${b},0.85)`);
+        grad.addColorStop(0.55, `rgba(${r},${g},${b},0.22)`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+        return c;
+      }
+
+      function createFlowerSprite(kind, hue, size = 96, softBlur = false) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const fctx = c.getContext("2d");
+        const half = size * 0.5;
+        const r = size * 0.25;
+
+        fctx.save();
+        fctx.translate(half, half);
+
+        const halo = fctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.9);
+        halo.addColorStop(0, `rgba(${hue[0]},${hue[1]},${hue[2]}, ${softBlur ? 0.36 : 0.45})`);
+        halo.addColorStop(0.55, `rgba(${hue[0]},${hue[1]},${hue[2]}, 0.12)`);
+        halo.addColorStop(1, "rgba(0,0,0,0)");
+        fctx.fillStyle = halo;
+        fctx.beginPath();
+        fctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
+        fctx.fill();
+
+        if (kind === "lily") {
+          for (let p = 0; p < 6; p++) {
+            fctx.save();
+            fctx.rotate((p * Math.PI) / 3);
+            const pg = fctx.createLinearGradient(0, 0, 0, -r * 1.25);
+            pg.addColorStop(0, "rgba(255,248,252,0.96)");
+            pg.addColorStop(0.45, `rgba(${hue[0]},${hue[1]},${hue[2]},0.9)`);
+            pg.addColorStop(1, `rgba(${Math.min(255, hue[0] + 45)},${Math.min(255, hue[1] + 75)},${Math.min(255, hue[2] + 45)},0.22)`);
+            fctx.fillStyle = pg;
+            fctx.beginPath();
+            fctx.moveTo(0, 0);
+            fctx.quadraticCurveTo(r * 0.42, -r * 0.52, 0, -r * 1.28);
+            fctx.quadraticCurveTo(-r * 0.42, -r * 0.52, 0, 0);
+            fctx.closePath();
+            fctx.fill();
+            fctx.restore();
+          }
+        } else if (kind === "aster") {
+          for (let p = 0; p < 10; p++) {
+            fctx.save();
+            fctx.rotate((p * Math.PI * 2) / 10);
+            fctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${softBlur ? 0.52 : 0.72})`;
+            fctx.beginPath();
+            fctx.ellipse(0, -r * 0.62, r * 0.22, r * 0.52, 0, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.restore();
+          }
+        } else if (kind === "rose") {
+          for (let p = 0; p < 6; p++) {
+            fctx.save();
+            fctx.rotate((p * Math.PI * 2) / 6);
+            fctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${softBlur ? 0.55 : 0.78})`;
+            fctx.beginPath();
+            fctx.ellipse(0, -r * 0.44, r * 0.48, r * 0.4, 0, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.restore();
+          }
+        } else {
+          for (let p = 0; p < 8; p++) {
+            fctx.save();
+            fctx.rotate((p * Math.PI) / 4);
+            fctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${softBlur ? 0.5 : 0.76})`;
+            fctx.beginPath();
+            fctx.ellipse(0, -r * 0.6, r * 0.26, r * 0.46, 0, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.restore();
+          }
+        }
+
+        const cg = fctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.36);
+        cg.addColorStop(0, softBlur ? "rgba(255,236,248,0.85)" : "rgba(255,255,244,0.98)");
+        cg.addColorStop(0.55, `rgba(${Math.min(255, hue[0] + 40)},${Math.min(255, hue[1] + 70)},240,0.45)`);
+        cg.addColorStop(1, "rgba(0,0,0,0)");
+        fctx.fillStyle = cg;
+        fctx.beginPath();
+        fctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+        fctx.fill();
+
+        fctx.restore();
+        return c;
+      }
+
+      function initSprites() {
+        const palettes = {
+          plum: [148, 52, 138],
+          indigo: [122, 68, 198],
+          dustyRose: [214, 92, 148],
+          magenta: [236, 62, 168],
+          hotPink: [255, 86, 178],
+          lilac: [198, 118, 255],
+          orchid: [218, 92, 232],
+          blush: [255, 152, 206]
+        };
+        flowerSprites = {};
+        const kinds = ["lily", "rose", "daisy", "aster"];
+        for (const [name, rgb] of Object.entries(palettes)) {
+          for (const kind of kinds) {
+            flowerSprites[`${name}_${kind}`] = createFlowerSprite(kind, rgb, 96, false);
+            flowerSprites[`${name}_${kind}_soft`] = createFlowerSprite(kind, rgb, 80, true);
+          }
+        }
+        glowOrbs = {
+          pink: createGlowOrb(255, 130, 195, 48),
+          cyan: createGlowOrb(56, 224, 255, 48)
+        };
+      }
+
+      function buildAmbientStars() {
+        const rand = mulberry32(42026);
+        ambientStars = [];
+        const count = Math.min(125, Math.floor((W * H) / 10500));
+        for (let i = 0; i < count; i++) {
+          ambientStars.push({
+            x: rand() * W,
+            y: rand() * H * 0.62,
+            r: 0.7 + rand() * 1.5,
+            phase: rand() * Math.PI * 2,
+            speed: 0.8 + rand() * 2.2
+          });
+        }
+      }
+
+      function buildFlowerField() {
+        const rand = mulberry32(12312026);
+        flowers = [];
+        grassBlades = [];
+        pollenSpecks = [];
+
+        const totalFlowers = Math.round(clamp(W * 0.25, 180, 440));
+        const unit = clamp(Math.min(W, H) / 800, 0.72, 1.32);
+
+        const palLayer0 = ["plum", "indigo", "dustyRose", "magenta"];
+        const palLayer1 = ["dustyRose", "lilac", "orchid", "magenta"];
+        const palLayer2 = ["hotPink", "magenta", "orchid", "blush", "lilac"];
+        const palLayer3 = ["hotPink", "blush", "magenta", "orchid"];
+        const kinds = ["lily", "rose", "daisy", "aster"];
+
+        const count0 = Math.round(totalFlowers * 0.30);
+        const count1 = Math.round(totalFlowers * 0.28);
+        const count2 = Math.round(totalFlowers * 0.26);
+        const count3 = totalFlowers - count0 - count1 - count2;
+
+        const addLayer = (count, layer, yMin, yMax, stemMin, stemMax, sizeMin, sizeMax, alphaMin, alphaMax, palette, soft) => {
+          for (let i = 0; i < count; i++) {
+            const xNorm = clamp((i + 0.1 + rand() * 0.8) / count, -0.02, 1.02);
+            const kind = kinds[Math.floor(rand() * kinds.length)];
+            const pal = palette[Math.floor(rand() * palette.length)];
+            flowers.push({
+              layer,
+              x: xNorm * W,
+              xNorm: clamp(xNorm, 0, 1),
+              baseY: H * lerp(yMin, yMax, rand()),
+              stemH: H * lerp(stemMin, stemMax, rand()),
+              size: lerp(sizeMin, sizeMax, rand()) * unit,
+              spriteKey: `${pal}_${kind}${soft ? "_soft" : ""}`,
+              alpha: lerp(alphaMin, alphaMax, rand()),
+              swayPhase: rand() * Math.PI * 2,
+              swayAmp: (2.2 + layer * 1.6) * (0.7 + rand() * 0.6),
+              rot: (rand() - 0.5) * 0.9,
+              spawnOffset: (rand() - 0.5) * 0.045,
+              hasLeaves: layer >= 1 && rand() < 0.72
+            });
+          }
+        };
+
+        addLayer(count0, 0, 0.52, 0.70, 0.02, 0.045, 22, 36, 0.34, 0.56, palLayer0, true);
+        addLayer(count1, 1, 0.62, 0.86, 0.04, 0.08, 30, 46, 0.58, 0.82, palLayer1, false);
+        addLayer(count2, 2, 0.72, 0.96, 0.05, 0.09, 38, 60, 0.78, 0.96, palLayer2, false);
+        addLayer(count3, 3, 0.84, 1.04, 0.04, 0.08, 48, 76, 0.90, 1.0, palLayer3, false);
+        flowers.sort((a, b) => a.layer - b.layer || a.baseY - b.baseY);
+
+        const bladeCount = Math.round(clamp(W * 0.19, 140, 320));
+        for (let i = 0; i < bladeCount; i++) {
+          const xNorm = clamp((i + rand() * 0.9) / bladeCount, 0, 1);
+          grassBlades.push({
+            x: xNorm * W,
+            xNorm,
+            baseY: H * (0.94 + rand() * 0.12),
+            h: H * (0.09 + rand() * 0.16),
+            lean: (rand() - 0.5) * 38 * unit,
+            w: (1.6 + rand() * 2.4) * unit,
+            hue: rand() < 0.5 ? "rgba(18, 86, 62, 0.78)" : rand() < 0.8 ? "rgba(28, 122, 82, 0.72)" : "rgba(42, 148, 108, 0.65)",
+            swayPhase: rand() * Math.PI * 2
+          });
+        }
+
+        const pollenCount = Math.round(clamp(W * 0.04, 30, 68));
+        for (let i = 0; i < pollenCount; i++) {
+          pollenSpecks.push({
+            x: rand() * W,
+            y: H * (0.48 + rand() * 0.55),
+            vy: 8 + rand() * 16,
+            r: 1.2 + rand() * 2.4,
+            phase: rand() * Math.PI * 2,
+            col: rand() < 0.5 ? "#ffb8dc" : rand() < 0.8 ? "#e0b3ff" : "#fff0f6"
+          });
+        }
+      }
+
+      function sampleTextDots() {
+        const off = document.createElement("canvas");
+        off.width = Math.max(320, Math.round(W));
+        off.height = Math.max(240, Math.round(H * 0.56));
+        const octx = off.getContext("2d");
+
+        const targetW = W < 640 ? W * 0.86 : W * 0.62;
+        const maxH = off.height * 0.76;
+        let fontSize = Math.min(180, Math.round(maxH * 0.52));
+        const fontFamily = `'Dancing Script', 'Brush Script MT', 'Segoe Script', 'Apple Chancery', cursive`;
+
+        octx.font = `700 ${fontSize}px ${fontFamily}`;
+        let w1 = octx.measureText(CONFIG.messageLine1).width;
+        let w2 = octx.measureText(CONFIG.messageLine2).width + fontSize * 0.95;
+        let maxLineW = Math.max(w1, w2);
+        if (maxLineW > 0) fontSize = fontSize * (targetW / maxLineW);
+        fontSize = clamp(fontSize, 38, H * 0.165);
+
+        octx.clearRect(0, 0, off.width, off.height);
+        octx.font = `700 ${fontSize}px ${fontFamily}`;
+        octx.textAlign = "center";
+        octx.textBaseline = "middle";
+        octx.lineJoin = "round";
+        octx.lineCap = "round";
+
+        const cx = off.width * 0.5;
+        const line1Y = off.height * 0.36;
+        const line2Y = off.height * 0.72;
+
+        octx.fillStyle = "#ffffff";
+        octx.strokeStyle = "#ffffff";
+        octx.lineWidth = Math.max(2.5, fontSize * 0.055);
+        octx.strokeText(CONFIG.messageLine1, cx, line1Y);
+        octx.fillText(CONFIG.messageLine1, cx, line1Y);
+
+        const bunnyTextW = octx.measureText(CONFIG.messageLine2).width;
+        const heartSize = fontSize * 0.46;
+        const bunnyX = cx - heartSize * 0.72;
+        octx.strokeText(CONFIG.messageLine2, bunnyX, line2Y);
+        octx.fillText(CONFIG.messageLine2, bunnyX, line2Y);
+
+        const hx = bunnyX + bunnyTextW * 0.5 + heartSize * 0.92;
+        const hy = line2Y + fontSize * 0.04;
+        octx.save();
+        octx.translate(hx, hy);
+        octx.scale(heartSize / 16, heartSize / 16);
+        octx.fillStyle = "#ff0088";
+        octx.beginPath();
+        octx.moveTo(0, 12);
+        octx.bezierCurveTo(-2, 10, -16, 1, -16, -6);
+        octx.bezierCurveTo(-16, -13, -7, -15, 0, -7);
+        octx.bezierCurveTo(7, -15, 16, -13, 16, -6);
+        octx.bezierCurveTo(16, 1, 2, 10, 0, 12);
+        octx.closePath();
+        octx.fill();
+        octx.restore();
+
+        const img = octx.getImageData(0, 0, off.width, off.height).data;
+        const candidates = [];
+        const step = Math.max(2, Math.floor(Math.sqrt((off.width * off.height) / 145000)));
+        const rand = mulberry32(99001);
+        let minX = off.width, maxX = 0, minY = off.height, maxY = 0;
+
+        for (let y = 0; y < off.height; y += step) {
+          for (let x = 0; x < off.width; x += step) {
+            const idx = (y * off.width + x) * 4;
+            if (img[idx + 3] > 110) {
+              const isHeart = img[idx + 1] < 90 && img[idx + 2] > 80;
+              const jx = x + (rand() - 0.5) * step * 0.85;
+              const jy = y + (rand() - 0.5) * step * 0.85;
+              if (jx < minX) minX = jx;
+              if (jx > maxX) maxX = jx;
+              if (jy < minY) minY = jy;
+              if (jy > maxY) maxY = jy;
+              candidates.push({ x: jx, y: jy, isHeart });
+            }
+          }
+        }
+
+        const maxDots = 4800;
+        const stride = candidates.length > maxDots ? candidates.length / maxDots : 1;
+        textDots = [];
+
+        const paletteText = ["#ffffff", "#ffffff", "#fff1f6", "#fff1f6", "#ffd1e6", "#ff99c8", "#f472b6", "#ffe4c4"];
+        const paletteHeart = ["#ff5da2", "#ff77b5", "#ffb3d6", "#fff0f6", "#ff3b8d"];
+        const verticalOffset = H * 0.03;
+        const burstCX = W * 0.5;
+        const burstCY = H * 0.235;
+        textBurstOrigin = { x: burstCX, y: burstCY };
+
+        for (let f = 0; f < candidates.length; f += stride) {
+          const c = candidates[Math.floor(f)];
+          const tx = c.x;
+          const ty = c.y + verticalOffset;
+          const dx = tx - burstCX;
+          const dy = ty - burstCY;
+          const dist = Math.hypot(dx, dy) || 1;
+          const pal = c.isHeart ? paletteHeart : paletteText;
+          const color = pal[Math.floor(rand() * pal.length)];
+          textDots.push({
+            tx, ty,
+            sx: burstCX + (dx / dist) * (6 + rand() * 24),
+            sy: burstCY + (dy / dist) * (6 + rand() * 24),
+            isHeart: c.isHeart,
+            color,
+            isHot: color === "#ffffff",
+            r: 1.2 + rand() * 1.65,
+            twinklePhase: rand() * Math.PI * 2,
+            twinkleSpeed: 6 + rand() * 16,
+            jitterSeed: rand() * 100
+          });
+        }
+
+        textBounds = {
+          cx: (minX + maxX) * 0.5,
+          cy: (minY + maxY) * 0.5 + verticalOffset,
+          w: Math.max(100, maxX - minX),
+          h: Math.max(60, maxY - minY)
+        };
+      }
+
+      function buildLeftFigurePoints(cx, bottomY, h) {
+        const w = h * 0.78;
+        const pts = [];
+        const add = (nx, ny) => pts.push({ x: cx + nx * w, y: bottomY - ny * h });
+        add(-0.52, 0.0); add(-0.50, 0.24); add(-0.46, 0.38); add(-0.36, 0.46); add(-0.22, 0.51);
+        add(-0.14, 0.56); add(-0.16, 0.65); add(-0.21, 0.73); add(-0.22, 0.83); add(-0.16, 0.91);
+        add(-0.08, 0.96); add(-0.02, 0.99); add(0.05, 0.95); add(0.12, 0.98); add(0.19, 0.90);
+        add(0.22, 0.80); add(0.20, 0.70); add(0.15, 0.62); add(0.14, 0.54); add(0.24, 0.49);
+        add(0.38, 0.44); add(0.47, 0.34); add(0.51, 0.18); add(0.52, 0.0);
+        return pts;
+      }
+
+      function buildRightFigurePoints(cx, bottomY, h) {
+        const w = h * 0.82;
+        const pts = [];
+        const add = (nx, ny) => pts.push({ x: cx + nx * w, y: bottomY - ny * h });
+        add(-0.50, 0.0); add(-0.48, 0.22); add(-0.42, 0.36); add(-0.33, 0.44); add(-0.31, 0.55);
+        add(-0.30, 0.67); add(-0.26, 0.79); add(-0.20, 0.88); add(-0.10, 0.94); add(0.0, 0.96);
+        add(0.11, 0.95); add(0.21, 0.89); add(0.27, 0.79); add(0.31, 0.66); add(0.33, 0.54);
+        add(0.36, 0.43); add(0.44, 0.34); add(0.49, 0.19); add(0.51, 0.0);
+        return pts;
+      }
+
+      function drawFourPointStar(x, y, r, color, alpha = 1) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          const rad = i % 2 === 0 ? r : r * 0.22;
+          const px = x + Math.cos(ang) * rad;
+          const py = y + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFlowerField(timeSec, revealX = Infinity, wipeCutX = Infinity, flashTint = 0) {
+        const bedH = H * 0.56;
+        const bedGrad = ctx.createLinearGradient(0, H - bedH, 0, H);
+        bedGrad.addColorStop(0, "rgba(0,0,0,0)");
+        bedGrad.addColorStop(0.35, `rgba(28, 10, 32, ${0.42 + flashTint * 0.12})`);
+        bedGrad.addColorStop(1, "rgba(18, 6, 24, 0.88)");
+        ctx.fillStyle = bedGrad;
+        ctx.fillRect(0, H - bedH, Math.min(W, wipeCutX), bedH);
+
+        for (let i = 0; i < flowers.length; i++) {
+          const f = flowers[i];
+          if (f.x > wipeCutX) continue;
+          const bloomRaw = smoothstep(f.xNorm - 0.14 + f.spawnOffset, f.xNorm + 0.02 + f.spawnOffset, revealX / W);
+          if (bloomRaw <= 0.01) continue;
+          const bloom = bloomRaw < 1 ? easeOutBack(bloomRaw) : 1;
+          const sway = Math.sin(timeSec * 1.15 + f.swayPhase) * f.swayAmp * bloomRaw;
+          const hx = f.x + sway;
+          const hy = f.baseY - f.stemH * bloomRaw;
+
+          if (f.layer >= 1) {
+            ctx.strokeStyle = f.layer === 1
+              ? "rgba(22, 82, 62, 0.58)"
+              : f.layer === 2
+              ? "rgba(32, 118, 84, 0.72)"
+              : "rgba(38, 140, 96, 0.85)";
+            ctx.lineWidth = f.layer === 1 ? 1.5 : f.layer === 2 ? 2.2 : 3.0;
+            ctx.beginPath();
+            ctx.moveTo(f.x, f.baseY + 20);
+            ctx.quadraticCurveTo(f.x + sway * 0.35, f.baseY - f.stemH * 0.45 * bloomRaw, hx, hy);
+            ctx.stroke();
+
+            if (f.hasLeaves && bloomRaw > 0.35) {
+              ctx.fillStyle = f.layer === 1 ? "rgba(22, 76, 56, 0.52)" : "rgba(30, 110, 76, 0.65)";
+              const lx = f.x + sway * 0.45;
+              const ly = f.baseY - f.stemH * 0.45 * bloomRaw;
+              ctx.beginPath();
+              ctx.ellipse(lx - 7, ly, 8, 3.2, -0.5, 0, Math.PI * 2);
+              ctx.ellipse(lx + 7, ly + 2, 8, 3.2, 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          const spr = flowerSprites[f.spriteKey];
+          if (!spr) continue;
+          const drawSize = f.size * 2.15 * Math.max(0.05, bloom);
+          ctx.save();
+          ctx.globalAlpha = clamp(f.alpha * bloomRaw * (1 + flashTint * 0.16), 0, 1);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.translate(hx, hy);
+          if (f.rot) ctx.rotate(f.rot + sway * 0.01);
+          ctx.drawImage(spr, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+          ctx.restore();
+        }
+
+        for (let i = 0; i < grassBlades.length; i++) {
+          const g = grassBlades[i];
+          if (g.x > wipeCutX) continue;
+          const bloomRaw = smoothstep(g.xNorm - 0.12, g.xNorm + 0.02, revealX / W);
+          if (bloomRaw <= 0.01) continue;
+          const sway = Math.sin(timeSec * 1.4 + g.swayPhase) * 6 * bloomRaw;
+          ctx.strokeStyle = g.hue;
+          ctx.lineWidth = g.w;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(g.x, g.baseY);
+          ctx.quadraticCurveTo(g.x + g.lean * 0.4, g.baseY - g.h * 0.55 * bloomRaw, g.x + g.lean + sway, g.baseY - g.h * bloomRaw);
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < pollenSpecks.length; i++) {
+          const p = pollenSpecks[i];
+          if (p.x > wipeCutX || p.x > revealX) continue;
+          const py = H - ((H - p.y + timeSec * p.vy) % (H * 0.52));
+          const px = p.x + Math.sin(timeSec * 0.8 + p.phase) * 14;
+          const a = 0.25 + 0.55 * Math.abs(Math.sin(timeSec * 1.8 + p.phase));
+          ctx.globalAlpha = a * smoothstep(0.1, 0.5, revealX / W);
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(px, py, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function traceSilhouette(pts) {
+        ctx.beginPath();
+        if (!pts.length) return;
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+          const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.closePath();
+      }
+
+      function drawOutlinedCouple(alphaFill, alphaOutline, timeSec, wipeClipX = null) {
+        const figH = clamp(Math.min(H * 0.49, W * 0.58), 220, 440);
+        const gap = figH * 0.60;
+        const leftPts = buildLeftFigurePoints(W * 0.5 - gap * 0.52, H + 8, figH);
+        const rightPts = buildRightFigurePoints(W * 0.5 + gap * 0.54, H + 8, figH * 0.94);
+        const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.6);
+
+        ctx.save();
+        if (wipeClipX !== null) {
+          ctx.beginPath();
+          ctx.rect(0, 0, Math.max(0, wipeClipX), H);
+          ctx.clip();
+        }
+
+        const renderOne = (pts) => {
+          traceSilhouette(pts);
+          ctx.fillStyle = `rgba(0, 0, 0, ${alphaFill})`;
+          ctx.fill();
+        };
+
+        renderOne(leftPts);
+        renderOne(rightPts);
+        ctx.restore();
+      }
+
+      const SIDE_PALETTES = [
+        ["#ffd166", "#ffe8a3", "#ff9f43", "#ffffff"],
+        ["#ff4d8d", "#ff99c8", "#ffe6f2", "#ff1f6d"],
+        ["#38bdf8", "#bae6fd", "#a78bfa", "#ffffff"],
+        ["#c084fc", "#f0abfc", "#ffd1e6", "#ffffff"]
+      ];
+      const BG_PALETTES = [
+        ["#d4a373", "#faedcd"],
+        ["#c97b9d", "#f2c6de"],
+        ["#9b82c9", "#dcd0f2"],
+        ["#c46874", "#f0b8be"]
+      ];
+
+      function launchFirework(x, targetY, palette, depthPlane = "side", kind = "chrysanthemum", instant = false) {
+        const scale = depthPlane === "bg" ? 0.36 + Math.random() * 0.22 : 0.85 + Math.random() * 0.35;
+        const alphaBase = depthPlane === "bg" ? 0.38 + Math.random() * 0.22 : 0.96;
+        const fw = {
+          x,
+          y: instant ? targetY : H * (0.72 + Math.random() * 0.16),
+          targetY,
+          vy: -(Math.abs(H * 0.78 - targetY)) * (depthPlane === "bg" ? 1.15 : 1.5),
+          palette,
+          depthPlane,
+          kind,
+          scale,
+          alphaBase,
+          trail: []
+        };
+        if (instant) explodeFirework(fw);
+        else fireworks.push(fw);
+      }
+
+      function explodeFirework(fw) {
+        const isBg = fw.depthPlane === "bg";
+        const insideTextZone =
+          isBg &&
+          fw.x > textBounds.cx - textBounds.w * 0.55 &&
+          fw.x < textBounds.cx + textBounds.w * 0.55 &&
+          fw.targetY > textBounds.cy - textBounds.h * 0.65 &&
+          fw.targetY < textBounds.cy + textBounds.h * 0.65;
+
+        const alphaMult = insideTextZone ? fw.alphaBase * 0.55 : fw.alphaBase;
+        const count = isBg
+          ? 28 + Math.floor(Math.random() * 18)
+          : fw.kind === "chrysanthemum"
+          ? 64 + Math.floor(Math.random() * 24)
+          : 52 + Math.floor(Math.random() * 20);
+
+        const rings = fw.kind === "peony" ? 2 : 1;
+        for (let rg = 0; rg < rings; rg++) {
+          const ringScale = rg === 0 ? 1.0 : 0.58;
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+            const speedBase = (isBg ? 115 : 175) * fw.scale * ringScale;
+            const spd = speedBase * (fw.kind === "peony" ? 0.8 + Math.random() * 0.3 : 0.32 + Math.random() * 0.92);
+            const col = fw.palette[(i + rg) % fw.palette.length];
+            fwSparks.push({
+              x: fw.x, y: fw.targetY, prevX: fw.x, prevY: fw.targetY,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              color: col,
+              size: (isBg ? 1.3 : 2.1) * (0.7 + Math.random() * 0.6),
+              life: (fw.kind === "willow" ? 2.1 : 1.45) + Math.random() * 0.85,
+              maxLife: fw.kind === "willow" ? 2.95 : 2.3,
+              gravity: fw.kind === "willow" ? 72 : 48,
+              drag: fw.kind === "willow" ? 0.968 : 0.974,
+              alphaMult,
+              depthPlane: fw.depthPlane,
+              strobe: !isBg && i % 7 === 0
+            });
+          }
+        }
+      }
+
+      function updateAndDrawFireworks(dt, depthFilter, wipeCutX = Infinity) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const fw = fireworks[i];
+          if (fw.depthPlane !== depthFilter) continue;
+          fw.y += fw.vy * dt;
+          fw.vy += 110 * dt;
+          fw.trail.push({ x: fw.x, y: fw.y });
+          if (fw.trail.length > (depthFilter === "bg" ? 8 : 14)) fw.trail.shift();
+          if (fw.x <= wipeCutX) {
+            ctx.globalAlpha = fw.alphaBase * 0.9;
+            ctx.strokeStyle = fw.palette[0];
+            ctx.lineWidth = depthFilter === "bg" ? 1.3 : 2.4;
+            ctx.beginPath();
+            for (let t = 0; t < fw.trail.length; t++) {
+              const pt = fw.trail[t];
+              if (t === 0) ctx.moveTo(pt.x, pt.y);
+              else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.stroke();
+          }
+          if (fw.y <= fw.targetY || fw.vy >= 0) {
+            explodeFirework(fw);
+            fireworks.splice(i, 1);
+          }
+        }
+
+        for (let i = fwSparks.length - 1; i >= 0; i--) {
+          const sp = fwSparks[i];
+          if (sp.depthPlane !== depthFilter) continue;
+          sp.life -= dt;
+          if (sp.life <= 0) { fwSparks.splice(i, 1); continue; }
+          sp.prevX = sp.x; sp.prevY = sp.y;
+          sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+          sp.vx *= sp.drag; sp.vy = sp.vy * sp.drag + sp.gravity * dt;
+          if (sp.x > wipeCutX) continue;
+          const lifeRatio = clamp(sp.life / sp.maxLife, 0, 1);
+          const strobeFlicker = sp.strobe ? (Math.sin(sp.life * 45) > 0.2 ? 1.0 : 0.25) : 1.0;
+          ctx.globalAlpha = lifeRatio * sp.alphaMult * strobeFlicker;
+          ctx.strokeStyle = sp.color;
+          ctx.lineWidth = sp.size * (0.55 + 0.45 * lifeRatio);
+          ctx.beginPath();
+          ctx.moveTo(sp.prevX - sp.vx * 0.045, sp.prevY - sp.vy * 0.045);
+          ctx.lineTo(sp.x, sp.y);
+          ctx.stroke();
+          ctx.fillStyle = sp.strobe ? "#ffffff" : sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size * 0.65 * lifeRatio, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawDottedFireworkText(localMs, timeSec, dt, isPlayingNow, wipeClipX = null) {
+        const launchDur = 850;
+        const burstDur = 900;
+
+        ctx.save();
+        if (wipeClipX !== null) {
+          ctx.beginPath();
+          ctx.rect(0, 0, Math.max(0, wipeClipX), H);
+          ctx.clip();
+        }
+        ctx.globalCompositeOperation = "lighter";
+
+        if (localMs < launchDur) {
+          const p = easeOutCubic(localMs / launchDur);
+          const ry = lerp(H * 0.85, textBurstOrigin.y, p);
+          const rx = textBurstOrigin.x;
+          const grad = ctx.createLinearGradient(rx, ry, rx, ry + 75);
+          grad.addColorStop(0, "rgba(255,245,250,0.95)");
+          grad.addColorStop(0.5, "rgba(255,153,204,0.65)");
+          grad.addColorStop(1, "rgba(255,92,168,0)");
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx, ry + 75);
+          ctx.stroke();
+          ctx.drawImage(glowOrbs.pink, rx - 18, ry - 18, 36, 36);
+          ctx.restore();
+          return;
+        }
+
+        const sinceBurst = localMs - launchDur;
+        const settleP = easeOutCubic(clamp(sinceBurst / burstDur, 0, 1));
+
+        if (sinceBurst < 650) {
+          const fa = (1 - sinceBurst / 650) * 0.52;
+          const fSize = lerp(40, Math.max(textBounds.w * 0.9, 320), easeOutCubic(sinceBurst / 650));
+          ctx.globalAlpha = fa;
+          ctx.drawImage(glowOrbs.pink, textBurstOrigin.x - fSize * 0.5, textBurstOrigin.y - fSize * 0.5, fSize, fSize);
+          ctx.globalAlpha = 1;
+        }
+
+        if (isPlayingNow && sinceBurst > 500 && textDots.length > 0 && textEmbers.length < 180) {
+          const spawnCount = Math.random() < 0.85 ? 2 : 1;
+          for (let k = 0; k < spawnCount; k++) {
+            const d = textDots[Math.floor(Math.random() * textDots.length)];
+            textEmbers.push({
+              x: d.tx, y: d.ty,
+              vx: (Math.random() - 0.5) * 14,
+              vy: 18 + Math.random() * 34,
+              life: 0.75 + Math.random() * 0.75,
+              maxLife: 1.5,
+              col: d.isHeart ? "#ff8ac2" : "#ffd1e6"
+            });
+          }
+        }
+
+        for (let i = textEmbers.length - 1; i >= 0; i--) {
+          const e = textEmbers[i];
+          e.life -= dt;
+          if (e.life <= 0) { textEmbers.splice(i, 1); continue; }
+          e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 26 * dt;
+          ctx.globalAlpha = clamp(e.life / e.maxLife, 0, 1) * 0.75;
+          ctx.fillStyle = e.col;
+          ctx.fillRect(e.x, e.y, 1.5, 2.5);
+        }
+
+        for (let i = 0; i < textDots.length; i++) {
+          const d = textDots[i];
+          let x = lerp(d.sx, d.tx, settleP);
+          let y = lerp(d.sy, d.ty, settleP);
+          if (settleP > 0.85) {
+            x += Math.sin(timeSec * 14 + d.jitterSeed) * 0.45;
+            y += Math.cos(timeSec * 12 + d.jitterSeed) * 0.45;
+          }
+          const twinkle = 0.52 + 0.48 * Math.sin(timeSec * d.twinkleSpeed + d.twinklePhase);
+          ctx.globalAlpha = clamp((0.35 + 0.65 * twinkle) * Math.min(1, sinceBurst / 240), 0, 1);
+          ctx.fillStyle = d.color;
+          const r = d.r * (0.78 + 0.34 * twinkle);
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (d.isHot && twinkle > 0.94 && (i % 9 === 0)) {
+            drawFourPointStar(x, y, r * 3.1, "#ffffff", 0.9);
+          }
+        }
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         8. WEBGL 3D BUTTERFLY (Iridescent Morpho-Blue GLSL Mesh for Frames 1–3)
+         ========================================================================= */
+      function buildCurvedWingGeometry(isForewing, side) {
+        const segU = 18;
+        const segV = 14;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let iu = 0; iu <= segU; iu++) {
+          const u = iu / segU;
+          for (let iv = 0; iv <= segV; iv++) {
+            const v = iv / segV;
+            let x, y, z;
+            if (isForewing) {
+              const span = 0.24 * u;
+              const chordMin = -0.02 - 0.08 * Math.pow(u, 0.75) * Math.sin(u * Math.PI * 0.92);
+              const chordMax = 0.03 + 0.14 * Math.sin(Math.pow(u, 0.72) * Math.PI * 0.85);
+              const scallop = u > 0.72 ? Math.sin(v * Math.PI * 5) * 0.008 * ((u - 0.72) / 0.28) : 0;
+              const chord = lerp(chordMin, chordMax, v);
+              x = side * (span + scallop);
+              y = chord + (u * 0.028 * (v - 0.3));
+              z = Math.sin(u * Math.PI) * 0.024 + Math.sin(v * Math.PI) * 0.012 * u;
+            } else {
+              const span = 0.165 * u;
+              const chordMin = -0.01 - 0.15 * Math.sin(Math.pow(u, 0.65) * Math.PI * 0.94);
+              const chordMax = 0.01 + 0.03 * Math.sin(u * Math.PI);
+              const scallop = u > 0.68 ? Math.sin(v * Math.PI * 4) * 0.009 * ((u - 0.68) / 0.32) : 0;
+              const chord = lerp(chordMin, chordMax, v);
+              x = side * (span + scallop * 0.8);
+              y = chord - 0.025;
+              z = Math.sin(u * Math.PI) * 0.016 - (1 - v) * 0.012 * u;
+            }
+            positions.push(x, y, z);
+            uvs.push(u, v);
+          }
+        }
+
+        const stride = segV + 1;
+        for (let iu = 0; iu < segU; iu++) {
+          for (let iv = 0; iv < segV; iv++) {
+            const a = iu * stride + iv;
+            const b = (iu + 1) * stride + iv;
+            const c = (iu + 1) * stride + (iv + 1);
+            const d = iu * stride + (iv + 1);
+            if (side > 0) indices.push(a, b, c, a, c, d);
+            else indices.push(a, c, b, a, d, c);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const wingVertexShader = `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `;
+
+      const wingFragmentShader = `
+        uniform float uTime;
+        uniform float uAlpha;
+        uniform float uIsFore;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+
+        void main() {
+          vec3 N = normalize(vNormalW);
+          if (!gl_FrontFacing) N = -N;
+          vec3 V = normalize(vViewDir);
+          float fresnel = pow(1.0 - abs(dot(N, V)), 2.2);
+
+          vec3 innerGlow = vec3(0.75, 0.96, 1.0);
+          vec3 electricCyan = vec3(0.06, 0.78, 1.0);
+          vec3 morphoCobalt = vec3(0.06, 0.34, 0.94);
+          vec3 borderIndigo = vec3(0.02, 0.04, 0.14);
+
+          float bodyMask = smoothstep(0.0, 0.25, vUv.x);
+
+          vec3 col = mix(innerGlow, electricCyan, smoothstep(0.08, 0.45, vUv.x));
+          col = mix(col, morphoCobalt, smoothstep(0.42, 0.78, vUv.x));
+          col = mix(col, vec3(0.32, 0.88, 1.0), fresnel * 0.72);
+
+          float veinWave = sin(vUv.y * 28.0 + sin(vUv.x * 8.0) * 1.6);
+          float vein = smoothstep(0.92, 0.99, abs(veinWave)) * smoothstep(0.15, 0.85, vUv.x);
+          col = mix(col, borderIndigo, vein * 0.42);
+
+          float border = smoothstep(0.76, 0.92, vUv.x) + smoothstep(0.86, 0.98, vUv.y) * 0.55;
+          col = mix(col, borderIndigo, clamp(border, 0.0, 0.92));
+
+          float spotBand = smoothstep(0.82, 0.86, vUv.x) * (1.0 - smoothstep(0.91, 0.95, vUv.x));
+          float spotWave = sin(vUv.y * 34.0);
+          float spot = spotBand * smoothstep(0.78, 0.95, spotWave);
+          col += vec3(0.85, 0.98, 1.0) * spot * 1.35;
+
+          float shimmer = 0.88 + 0.16 * sin(uTime * 4.5 + vUv.x * 9.0 + vUv.y * 5.0);
+          col *= (0.95 + 0.35 * (1.0 - bodyMask * 0.4)) * shimmer;
+          col += electricCyan * fresnel * 0.55;
+
+          gl_FragColor = vec4(col, uAlpha * 0.96);
+        }
+      `;
+
+      const butterflyGroup = new THREE.Group();
+      scene.add(butterflyGroup);
+
+      const wingMatFore = new THREE.ShaderMaterial({
+        vertexShader: wingVertexShader,
+        fragmentShader: wingFragmentShader,
+        uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uIsFore: { value: 1 } },
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: true
+      });
+      const wingMatHind = new THREE.ShaderMaterial({
+        vertexShader: wingVertexShader,
+        fragmentShader: wingFragmentShader,
+        uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uIsFore: { value: 0 } },
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: true
+      });
+
+      const foreR = new THREE.Mesh(buildCurvedWingGeometry(true, 1), wingMatFore);
+      const foreL = new THREE.Mesh(buildCurvedWingGeometry(true, -1), wingMatFore);
+      const hindR = new THREE.Mesh(buildCurvedWingGeometry(false, 1), wingMatHind);
+      const hindL = new THREE.Mesh(buildCurvedWingGeometry(false, -1), wingMatHind);
+
+      const bodyMat = new THREE.MeshBasicMaterial({ color: 0x071022 });
+      const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), bodyMat);
+      thorax.scale.set(0.85, 1.5, 0.9);
+      const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.005, 0.11, 8), bodyMat);
+      abdomen.position.set(0, -0.068, -0.004);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 10), bodyMat);
+      head.position.set(0, 0.028, 0.004);
+
+      const antCurveR = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0.004, 0.036, 0.005),
+        new THREE.Vector3(0.024, 0.068, 0.012),
+        new THREE.Vector3(0.038, 0.088, 0.018)
+      );
+      const antCurveL = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-0.004, 0.036, 0.005),
+        new THREE.Vector3(-0.024, 0.068, 0.012),
+        new THREE.Vector3(-0.038, 0.088, 0.018)
+      );
+      const antMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const antR = new THREE.Mesh(new THREE.TubeGeometry(antCurveR, 10, 0.0018, 5, false), antMat);
+      const antL = new THREE.Mesh(new THREE.TubeGeometry(antCurveL, 10, 0.0018, 5, false), antMat);
+
+      butterflyGroup.add(foreR, foreL, hindR, hindL, thorax, abdomen, head, antR, antL);
+
+      const TRAIL_MAX = 260;
+      const trailPositions = new Float32Array(TRAIL_MAX * 3);
+      const trailColors = new Float32Array(TRAIL_MAX * 3);
+      const trailSizes = new Float32Array(TRAIL_MAX);
+      const trailLives = new Float32Array(TRAIL_MAX);
+      const trailVelocities = new Float32Array(TRAIL_MAX * 3);
+      let trailCursor = 0;
+
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3));
+      trailGeo.setAttribute("color", new THREE.BufferAttribute(trailColors, 3));
+      trailGeo.setAttribute("aSize", new THREE.BufferAttribute(trailSizes, 1));
+
+      const trailMat = new THREE.ShaderMaterial({
+        uniforms: { uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+        vertexShader: `
+          attribute float aSize;
+          attribute vec3 color;
+          varying vec3 vColor;
+          uniform float uPixelRatio;
+          void main() {
+            vColor = color;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = aSize * uPixelRatio * (18.0 / max(0.3, -mvPos.z));
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          void main() {
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.2);
+            gl_FragColor = vec4(vColor * glow * 1.4, glow);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const trailPoints = new THREE.Points(trailGeo, trailMat);
+      scene.add(trailPoints);
+
+      function spawnButterflyTrail(worldPos, vx, vy, vz, isBright = false) {
+        const i = trailCursor;
+        trailCursor = (trailCursor + 1) % TRAIL_MAX;
+        trailPositions[i * 3] = worldPos.x + (Math.random() - 0.5) * 0.08;
+        trailPositions[i * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.08;
+        trailPositions[i * 3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.05;
+        trailVelocities[i * 3] = vx;
+        trailVelocities[i * 3 + 1] = vy;
+        trailVelocities[i * 3 + 2] = vz;
+        trailLives[i] = 0.65 + Math.random() * 0.55;
+        trailSizes[i] = isBright ? 1.8 + Math.random() * 1.4 : 0.9 + Math.random() * 1.1;
+        if (isBright) {
+          trailColors[i * 3] = 0.85;
+          trailColors[i * 3 + 1] = 0.97;
+          trailColors[i * 3 + 2] = 1.0;
+        } else {
+          trailColors[i * 3] = 0.14;
+          trailColors[i * 3 + 1] = 0.68 + Math.random() * 0.25;
+          trailColors[i * 3 + 2] = 1.0;
+        }
+      }
+
+      function updateButterflyTrail(dt) {
+        for (let i = 0; i < TRAIL_MAX; i++) {
+          if (trailLives[i] <= 0) { trailSizes[i] = 0; continue; }
+          trailLives[i] -= dt;
+          trailPositions[i * 3] += trailVelocities[i * 3] * dt;
+          trailPositions[i * 3 + 1] += trailVelocities[i * 3 + 1] * dt;
+          trailPositions[i * 3 + 2] += trailVelocities[i * 3 + 2] * dt;
+          trailVelocities[i * 3] *= 0.96;
+          trailVelocities[i * 3 + 1] *= 0.96;
+          trailSizes[i] *= 0.972;
+          if (trailLives[i] <= 0) trailSizes[i] = 0;
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+        trailGeo.attributes.color.needsUpdate = true;
+        trailGeo.attributes.aSize.needsUpdate = true;
+      }
+
+      function screenToWorldAtZ(nx, ny, targetZ = 0) {
+        const ndcX = nx * 2 - 1;
+        const ndcY = -(ny * 2 - 1);
+        const vec = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(camera);
+        const dir = vec.sub(camera.position).normalize();
+        const t = (targetZ - camera.position.z) / dir.z;
+        return camera.position.clone().add(dir.multiplyScalar(t));
+      }
+
+      /* =========================================================================
+         9. WEBGL 3D INSTANCED VOXEL BOUQUET (~25,000+ Real Lit 3D Micro-Cubes)
+         ========================================================================= */
+      const bouquetGroup = new THREE.Group();
+      scene.add(bouquetGroup);
+      let bouquetMesh = null;
+      let bouquetMat = null;
+      let dustPoints = null;
+
+      function buildWebGLVoxelBouquet() {
+        const rand = mulberry32(20261231);
+        const targetPos = [];
+        const macroNormals = [];
+        const colors = [];
+        const aos = [];
+        const orders = [];
+        const reverseOrders = [];
+        const scatterDirs = [];
+        const seeds = [];
+        const sizes = [];
+
+        const pushVoxel = (x, y, z, nx, ny, nz, r, g, b, ao, sz, layerTag, isButterfly = false) => {
+          targetPos.push(x, y, z);
+          const nlen = Math.hypot(nx, ny, nz) || 1;
+          macroNormals.push(nx / nlen, ny / nlen, nz / nlen);
+          colors.push(clamp(r, 0, 1), clamp(g, 0, 1), clamp(b, 0, 1));
+          aos.push(clamp(ao, 0.15, 1.0));
+          sizes.push(sz);
+
+          const yNorm = clamp(y / 1.12, 0, 1);
+          const buildOrder = clamp(yNorm * 0.76 + (layerTag / 6) * 0.16 + rand() * 0.08, 0, 1);
+          orders.push(buildOrder);
+
+          let revOrder;
+          if (isButterfly) revOrder = rand() * 0.14;
+          else revOrder = clamp(0.14 + (1 - yNorm) * 0.56 + (0.45 - x) * 0.14 + rand() * 0.16, 0.14, 1.0);
+          reverseOrders.push(revOrder);
+
+          const sx = isButterfly ? 0.55 + rand() * 0.65 : (x * 1.4 + (rand() - 0.5) * 0.65);
+          const sy = isButterfly ? 0.35 + rand() * 0.55 : (0.18 + rand() * 0.65);
+          const szDir = (z * 1.1 + (rand() - 0.5) * 0.6);
+          scatterDirs.push(sx, sy, szDir);
+          seeds.push(rand());
+        };
+
+        const PAPER_DARK = [0.46, 0.26, 0.32];
+        const PAPER_MID = [0.76, 0.50, 0.57];
+        const PAPER_LIGHT = [0.96, 0.78, 0.84];
+        const RIBBON_DARK = [0.60, 0.59, 0.63];
+        const RIBBON_LIGHT = [0.98, 0.96, 0.99];
+        const LEAF_DARK = [0.08, 0.18, 0.10];
+        const LEAF_MID = [0.19, 0.34, 0.20];
+
+        // 1) Flared bottom wrapping paper skirt
+        for (let ir = 0; ir < 30; ir++) {
+          const t = ir / 29;
+          const y = 0.0 + t * 0.17;
+          const radius = lerp(0.148, 0.072, Math.pow(t, 0.78));
+          const cols = Math.round(radius * 320);
+          for (let ic = 0; ic < cols; ic++) {
+            const ang = (ic / cols) * Math.PI * 2;
+            const fold = Math.sin(ang * 10 + t * 2.4) * 0.5 + 0.5;
+            const rr = radius * (0.9 + 0.15 * fold * (1 - t * 0.55));
+            const x = Math.sin(ang) * rr;
+            const z = Math.cos(ang) * rr * 0.82 - 0.015;
+            const weave = (ir + ic) % 2 === 0 ? 0.06 : -0.04;
+            const tone = clamp(0.26 + 0.58 * fold + weave - t * 0.15, 0, 1);
+            const col = mixRGB(PAPER_DARK, PAPER_LIGHT, tone);
+            const ao = 0.58 + 0.42 * fold * (0.65 + 0.35 * (1 - Math.abs(t - 0.95)));
+            pushVoxel(x, y, z, Math.sin(ang), 0.18, Math.cos(ang), col[0], col[1], col[2], ao, 0.0112, 1);
+          }
+        }
+
+        // 2) White/Pearl-Silver Satin Ribbon Band + Front-Left Bow
+        for (let ir = 0; ir < 9; ir++) {
+          const t = ir / 8;
+          const y = 0.165 + t * 0.052;
+          const radius = 0.079 + Math.sin(t * Math.PI) * 0.008;
+          for (let ic = 0; ic < 56; ic++) {
+            const ang = (ic / 56) * Math.PI * 2;
+            const x = Math.sin(ang) * radius;
+            const z = Math.cos(ang) * radius * 0.84 - 0.012;
+            const sheen = Math.pow(Math.max(0, Math.cos(ang + 0.35)), 2.0);
+            const col = mixRGB(RIBBON_DARK, RIBBON_LIGHT, 0.5 + 0.5 * sheen);
+            pushVoxel(x, y, z, Math.sin(ang), 0.2, Math.cos(ang), col[0], col[1], col[2], 0.96, 0.0108, 2);
+          }
+        }
+        const addBowLoop = (ox, oy, oz, dirX, dirY, rx, ry) => {
+          for (let u = 0; u < 18; u++) {
+            const ang = (u / 18) * Math.PI * 2;
+            for (let v = 0; v < 5; v++) {
+              const rad = 0.4 + (v / 4) * 0.6;
+              const lx2 = Math.cos(ang) * rx * rad;
+              const ly2 = Math.sin(ang) * ry * rad;
+              const x = ox + lx2 * dirX - ly2 * dirY;
+              const y = oy + lx2 * dirY + ly2 * dirX;
+              const z = oz + Math.sin(ang) * 0.02 + (v / 4) * 0.018;
+              const col = mixRGB(RIBBON_DARK, RIBBON_LIGHT, clamp(0.55 + 0.45 * (v / 4), 0, 1));
+              pushVoxel(x, y, z, -0.3, 0.4, 0.9, col[0], col[1], col[2], 0.98, 0.0104, 2);
+            }
+          }
+        };
+        addBowLoop(-0.108, 0.212, 0.072, -0.82, 0.55, 0.058, 0.028);
+        addBowLoop(-0.072, 0.145, 0.070, -0.65, -0.75, 0.050, 0.025);
+        for (let ix = -3; ix <= 3; ix++) {
+          for (let iy = -2; iy <= 2; iy++) {
+            const c = mixRGB(RIBBON_DARK, RIBBON_LIGHT, 0.72 + (iy + 2) * 0.06);
+            pushVoxel(-0.062 + ix * 0.0088, 0.188 + iy * 0.0088, 0.088, 0, 0.2, 1, c[0], c[1], c[2], 1.0, 0.0104, 2);
+          }
+        }
+        for (let s = 0; s < 18; s++) {
+          const t = s / 17;
+          for (let w = -1; w <= 1; w++) {
+            const c = mixRGB(RIBBON_DARK, RIBBON_LIGHT, 0.72 - t * 0.24 + (w === 0 ? 0.12 : 0));
+            pushVoxel(-0.068 - t * 0.078 + w * 0.008, 0.172 - t * 0.122, 0.076 - t * 0.015, -0.2, 0.1, 0.95, c[0], c[1], c[2], 0.92, 0.0102, 2);
+            pushVoxel(-0.044 + t * 0.02 + w * 0.008, 0.168 - t * 0.112, 0.074 - t * 0.012, 0.1, 0.1, 0.95, c[0], c[1], c[2], 0.9, 0.0102, 2);
+          }
+        }
+
+        // 3) Upper Multi-Layered Pleated Wrapping Cone (3 offset sheets)
+        for (let layer = 0; layer < 3; layer++) {
+          const rows = layer === 0 ? 48 : 42;
+          const baseWidth = 0.076 + layer * 0.018;
+          const topWidth = 0.44 + layer * 0.045;
+          const yStart = 0.19 + layer * 0.025;
+          const yEnd = 0.60 + layer * 0.055;
+          const zShift = layer === 0 ? 0.025 : layer === 1 ? -0.025 : -0.095;
+
+          for (let ir = 0; ir < rows; ir++) {
+            const t = ir / (rows - 1);
+            const y = yStart + t * (yEnd - yStart);
+            const halfW = lerp(baseWidth, topWidth, Math.pow(t, 0.88));
+            const cols = Math.max(12, Math.round(halfW * 124));
+            for (let ic = 0; ic < cols; ic++) {
+              const s = cols === 1 ? 0 : (ic / (cols - 1)) * 2 - 1;
+              const absS = Math.abs(s);
+              const rimLift = layer === 2 ? Math.cos(s * 1.45) * 0.075 : absS * 0.036;
+              const py = y + rimLift * t;
+              const px = s * halfW;
+              const fold = Math.sin(s * 5.2 + layer * 1.5 + t * 2.1);
+              const curveZ = (1 - absS * absS) * (layer === 2 ? -0.105 : 0.118) * (0.35 + 0.65 * t) + zShift + fold * 0.014;
+              const weave = (ir + ic) % 2 === 0 ? 0.07 : -0.05;
+              const rimBright = smoothstep(0.84, 1.0, t) * 0.34 + smoothstep(0.82, 1.0, absS) * 0.16;
+              const innerShadow = layer === 2 ? (1 - smoothstep(0.25, 0.9, t)) * 0.32 : 0;
+              const tone = clamp(0.45 + 0.16 * fold + weave + rimBright - innerShadow - (layer === 2 ? 0.12 : 0), 0.08, 1);
+              const col = mixRGB(PAPER_DARK, mixRGB(PAPER_MID, PAPER_LIGHT, tone), clamp(tone * 1.15, 0, 1));
+              const ao = 0.62 + 0.38 * (layer === 0 ? 1 : 0.84) * (0.72 + 0.28 * t);
+              pushVoxel(px, py, curveZ, s * 0.45, 0.35, layer === 2 ? 0.5 : 0.85, col[0], col[1], col[2], ao, 0.0112, 3);
+            }
+          }
+        }
+
+        // 4) Deep Forest Foliage & Stems
+        for (let i = 0; i < 18; i++) {
+          const ang = -Math.PI * 0.88 + (i / 17) * Math.PI * 0.76;
+          const baseLen = 0.28 + rand() * 0.16;
+          for (let s = 0; s < 18; s++) {
+            const u = s / 17;
+            const bladeW = Math.sin(u * Math.PI) * 0.042;
+            const stepsW = Math.max(1, Math.round(bladeW / 0.011));
+            for (let w = -stepsW; w <= stepsW; w++) {
+              const dist = 0.08 + u * baseLen;
+              const px = Math.cos(ang) * dist + w * 0.0095 * (-Math.sin(ang));
+              const py = 0.64 - Math.sin(ang) * dist * 0.82 + w * 0.0095 * Math.cos(ang);
+              const pz = -0.055 + Math.sin(u * Math.PI) * 0.06 + (rand() - 0.5) * 0.02;
+              const col = mixRGB(LEAF_DARK, LEAF_MID, (1 - u) * 0.3 + Math.abs(w / (stepsW + 1)) * 0.45 + rand() * 0.25);
+              pushVoxel(px, py, pz, Math.cos(ang) * 0.3, 0.6, 0.7, col[0], col[1], col[2], 0.85, 0.0116, 4);
+            }
+          }
+        }
+
+        const addVoxelRose = (cx, cy, cz, radius, isCream = false) => {
+          for (let rg = 0; rg < 5; rg++) {
+            const t = (rg + 1) / 5;
+            const rr = radius * t;
+            const count = Math.round(9 + t * 24);
+            for (let i = 0; i < count; i++) {
+              const ang = (i / count) * Math.PI * 2 + rg * 0.6;
+              const wave = Math.sin(ang * 4 + rg) * 0.08;
+              const px = cx + Math.cos(ang) * rr * (1 + wave);
+              const py = cy + Math.sin(ang) * rr * (1 + wave);
+              const pz = cz + (1 - t * t) * radius * 0.55;
+              const inner = isCream ? [0.72, 0.60, 0.52] : [0.52, 0.18, 0.30];
+              const outer = isCream ? [0.99, 0.91, 0.88] : [0.95, 0.68, 0.78];
+              const col = mixRGB(inner, outer, smoothstep(0.15, 0.95, t));
+              const ao = 0.62 + 0.38 * t;
+              pushVoxel(px, py, pz, Math.cos(ang) * 0.4, Math.sin(ang) * 0.4, 0.82, col[0], col[1], col[2], ao, 0.0108, 5);
+            }
+          }
+        };
+
+        const addVoxelLily = (cx, cy, cz, scale, tiltX, tiltY, roll) => {
+          const petals = 6;
+          const ctX = Math.cos(tiltX), stX = Math.sin(tiltX);
+          const ctY = Math.cos(tiltY), stY = Math.sin(tiltY);
+          const cR = Math.cos(roll), sR = Math.sin(roll);
+          const xform = (px, py, pz) => {
+            const x1 = px * cR - py * sR;
+            const y1 = px * sR + py * cR;
+            const y2 = y1 * ctX - pz * stX;
+            const z2 = y1 * stX + pz * ctX;
+            const x3 = x1 * ctY + z2 * stY;
+            const z3 = -x1 * stY + z2 * ctY;
+            return [cx + x3, cy + y2, cz + z3];
+          };
+          for (let p = 0; p < petals; p++) {
+            const pAng = (p / petals) * Math.PI * 2 + (p % 2) * 0.04;
+            const cP = Math.cos(pAng), sP = Math.sin(pAng);
+            const lenSteps = 22;
+            for (let iu = 1; iu <= lenSteps; iu++) {
+              const u = iu / lenSteps;
+              const widthFactor = Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.30 * (p % 2 === 0 ? 1.06 : 0.94);
+              const wSteps = Math.max(1, Math.round(widthFactor * lenSteps * 0.72));
+              for (let iw = -wSteps; iw <= wSteps; iw++) {
+                const v = iw / wSteps;
+                const rad = u * scale;
+                const across = v * widthFactor * scale;
+                const archZ = -Math.pow(u, 1.85) * scale * 0.38 + (1 - v * v) * scale * 0.072;
+                const pos = xform(cP * rad - sP * across, sP * rad + cP * across, archZ);
+                let col;
+                if (u < 0.22) {
+                  col = mixRGB([0.75, 0.88, 0.56], [1.0, 0.94, 0.96], u / 0.22);
+                } else {
+                  const rim = smoothstep(0.68, 1.0, Math.abs(v));
+                  const body = mixRGB([0.93, 0.24, 0.52], [1.0, 0.66, 0.82], smoothstep(0.55, 1.0, u));
+                  col = mixRGB(body, [1.0, 0.96, 0.98], rim * 0.84);
+                  if (u > 0.18 && u < 0.68 && Math.abs(v) < 0.58 && rand() < 0.09) {
+                    col = [0.58, 0.10, 0.25];
+                  }
+                }
+                const ao = 0.74 + 0.26 * u;
+                pushVoxel(pos[0], pos[1], pos[2], cP * 0.3, sP * 0.3, 0.88, col[0], col[1], col[2], ao, 0.0108, 5);
+              }
+            }
+          }
+          for (let st = 0; st < 6; st++) {
+            const sAng = (st / 6) * Math.PI * 2 + 0.25;
+            for (let k = 0; k < 6; k++) {
+              const u = k / 5;
+              const p = xform(Math.cos(sAng) * u * scale * 0.34, Math.sin(sAng) * u * scale * 0.34, u * scale * 0.28);
+              const isTip = k >= 4;
+              const col = isTip ? [0.78, 0.38, 0.16] : [0.94, 0.91, 0.80];
+              pushVoxel(p[0], p[1], p[2], 0, 0.2, 1, col[0], col[1], col[2], 1.0, isTip ? 0.012 : 0.0085, 5);
+            }
+          }
+        };
+
+        const roses = [
+          [-0.29, 0.77, -0.02, 0.072, false], [-0.17, 0.92, -0.03, 0.078, true],
+          [0.02, 0.98, -0.05, 0.080, false],  [0.19, 0.92, -0.02, 0.076, true],
+          [0.31, 0.78, -0.02, 0.070, false],  [-0.36, 0.64, 0.03, 0.064, false],
+          [0.36, 0.65, 0.03, 0.064, false],   [-0.08, 0.62, 0.09, 0.068, true],
+          [0.11, 0.63, 0.09, 0.066, false],   [-0.24, 0.87, -0.01, 0.058, false],
+          [0.25, 0.85, -0.01, 0.058, false],  [0.0, 0.89, 0.03, 0.062, true]
+        ];
+        for (const r of roses) addVoxelRose(r[0], r[1], r[2], r[3], r[4]);
+
+        addVoxelLily(-0.01, 0.84, 0.15, 0.185, -0.18, 0.05, 0.2);
+        addVoxelLily(-0.23, 0.74, 0.11, 0.162, -0.15, -0.45, -0.35);
+        addVoxelLily(0.24, 0.75, 0.11, 0.162, -0.14, 0.45, 0.42);
+        addVoxelLily(-0.17, 0.93, 0.05, 0.145, -0.42, -0.30, 0.1);
+        addVoxelLily(0.16, 0.94, 0.05, 0.145, -0.40, 0.30, -0.2);
+        addVoxelLily(-0.13, 0.64, 0.15, 0.140, 0.12, -0.22, 0.55);
+        addVoxelLily(0.13, 0.66, 0.15, 0.140, 0.10, 0.24, -0.45);
+
+        // 5) Perched Blue 3D Voxel Butterfly
+        const bx = 0.295, by = 0.995, bz = 0.19;
+        for (let ix = -18; ix <= 18; ix++) {
+          for (let iy = -14; iy <= 14; iy++) {
+            const u = ix / 18;
+            const v = iy / 14;
+            const au = Math.abs(u);
+            const upperWing = au > 0.08 && v > -0.05 && Math.hypot((au - 0.52) / 0.48, (v - 0.38) / 0.58) < 1.0;
+            const lowerWing = au > 0.08 && v <= 0.05 && Math.hypot((au - 0.40) / 0.36, (v + 0.38) / 0.46) < 1.0;
+            const body = au < 0.09 && Math.abs(v) < 0.72;
+            if (body) {
+              pushVoxel(bx + u * 0.11, by + v * 0.08, bz + 0.015, 0, 0.2, 1, 0.10, 0.14, 0.22, 1.0, 0.0096, 6, true);
+            } else if (upperWing || lowerWing) {
+              const distEdge = clamp(Math.hypot(au - 0.22, v) / 0.85, 0, 1);
+              let col;
+              if (distEdge > 0.82) col = [0.05, 0.18, 0.50];
+              else if (distEdge > 0.45) col = mixRGB([0.0, 0.74, 1.0], [0.08, 0.36, 0.90], (distEdge - 0.45) / 0.37);
+              else col = mixRGB([0.84, 0.97, 1.0], [0.0, 0.78, 1.0], distEdge / 0.45);
+              const archZ = Math.sin(au * Math.PI) * 0.025;
+              pushVoxel(bx + u * 0.125, by + v * 0.09, bz + archZ, (u > 0 ? 0.35 : -0.35), 0.3, 0.88, col[0], col[1], col[2], 1.0, 0.0094, 6, true);
+            }
+          }
+        }
+
+        const count = targetPos.length / 3;
+        const baseCube = new THREE.BoxGeometry(1, 1, 1);
+        const geo = new THREE.InstancedBufferGeometry();
+        geo.index = baseCube.index;
+        geo.attributes.position = baseCube.attributes.position;
+        geo.attributes.normal = baseCube.attributes.normal;
+        geo.attributes.uv = baseCube.attributes.uv;
+
+        geo.setAttribute("aTargetPos", new THREE.InstancedBufferAttribute(new Float32Array(targetPos), 3));
+        geo.setAttribute("aMacroNormal", new THREE.InstancedBufferAttribute(new Float32Array(macroNormals), 3));
+        geo.setAttribute("aColor", new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
+        geo.setAttribute("aAO", new THREE.InstancedBufferAttribute(new Float32Array(aos), 1));
+        geo.setAttribute("aOrder", new THREE.InstancedBufferAttribute(new Float32Array(orders), 1));
+        geo.setAttribute("aRevOrder", new THREE.InstancedBufferAttribute(new Float32Array(reverseOrders), 1));
+        geo.setAttribute("aScatterDir", new THREE.InstancedBufferAttribute(new Float32Array(scatterDirs), 3));
+        geo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(seeds), 1));
+        geo.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(sizes), 1));
+        geo.instanceCount = count;
+
+        bouquetMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uBuildProgress: { value: 0 },
+            uReverseProgress: { value: 0 },
+            uMode: { value: 0 }
+          },
+          vertexShader: `
+            attribute vec3 aTargetPos;
+            attribute vec3 aMacroNormal;
+            attribute vec3 aColor;
+            attribute float aAO;
+            attribute float aOrder;
+            attribute float aRevOrder;
+            attribute vec3 aScatterDir;
+            attribute float aSeed;
+            attribute float aSize;
+
+            uniform float uTime;
+            uniform float uBuildProgress;
+            uniform float uReverseProgress;
+            uniform float uMode;
+
+            varying vec3 vColor;
+            varying vec3 vCubeNormal;
+            varying vec3 vMacroNormal;
+            varying vec2 vFaceUv;
+            varying float vAO;
+            varying float vAlpha;
+            varying float vFlash;
+            varying float vShimmer;
+
+            void main() {
+              vColor = aColor;
+              vCubeNormal = normal;
+              vMacroNormal = normalize(mat3(modelMatrix) * aMacroNormal);
+              vFaceUv = uv;
+              vAO = aAO;
+              vFlash = 0.0;
+              vShimmer = 0.0;
+              vAlpha = 1.0;
+
+              float s = aSize;
+              vec3 pos = aTargetPos;
+
+              if (uMode > 1.5 && uMode < 2.5 && aTargetPos.y > 0.88 && aTargetPos.x > 0.16) {
+                float dx = aTargetPos.x - 0.295;
+                float flap = sin(uTime * 3.4) * 0.016;
+                pos.z += abs(dx) * flap * 5.0;
+                pos.y += flap * 0.35;
+              }
+
+              if (uMode < 0.5) {
+                s = 0.0;
+                vAlpha = 0.0;
+              } else if (uMode < 1.5) {
+                float lt = clamp((uBuildProgress - aOrder * 0.78) / 0.22, 0.0, 1.0);
+                float e = 1.0 - pow(1.0 - lt, 3.0);
+                if (lt <= 0.001) {
+                  s = 0.0;
+                  vAlpha = 0.0;
+                } else {
+                  float off = (1.0 - e) * 0.26;
+                  pos -= aScatterDir * off * 0.55;
+                  pos.y -= off * 0.45;
+                  vAlpha = e;
+                  vFlash = (1.0 - e) * 0.85;
+                  s *= (0.4 + 0.6 * e);
+                }
+              } else if (uMode < 2.5) {
+                float wave = sin(uTime * 1.4 - aTargetPos.x * 5.0 + aTargetPos.y * 2.5);
+                vShimmer = smoothstep(0.86, 1.0, wave) * step(0.65, aSeed) * 0.28;
+              } else {
+                float rt = clamp((uReverseProgress - aRevOrder * 0.72) / 0.28, 0.0, 1.0);
+                float e = rt * rt;
+                if (rt >= 0.999) {
+                  s = 0.0;
+                  vAlpha = 0.0;
+                } else if (rt > 0.0) {
+                  pos += aScatterDir * e * 0.88;
+                  pos.y += sin(e * 3.14 + aSeed * 6.28) * 0.05;
+                  vAlpha = 1.0 - e;
+                  vFlash = e * 0.55;
+                  s *= (1.0 - e * 0.65);
+                }
+              }
+
+              vec3 worldLocal = pos + position * s;
+              vec4 wp = modelMatrix * vec4(worldLocal, 1.0);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            varying vec3 vCubeNormal;
+            varying vec3 vMacroNormal;
+            varying vec2 vFaceUv;
+            varying float vAO;
+            varying float vAlpha;
+            varying float vFlash;
+            varying float vShimmer;
+
+            void main() {
+              if (vAlpha <= 0.02) discard;
+
+              vec2 edgeDist = abs(vFaceUv - 0.5);
+              float maxEdge = max(edgeDist.x, edgeDist.y);
+              float bevel = 1.0 - smoothstep(0.41, 0.5, maxEdge) * 0.24;
+
+              vec3 N = normalize(mix(vMacroNormal, normalize(vCubeNormal), 0.32));
+              vec3 Lkey = normalize(vec3(-0.45, 0.72, 0.65));
+              vec3 Lrim = normalize(vec3(0.72, 0.55, -0.35));
+              vec3 V = vec3(0.0, 0.0, 1.0);
+
+              float diffKey = max(0.0, dot(N, Lkey));
+              float diffRim = max(0.0, dot(N, Lrim));
+              vec3 H = normalize(Lkey + V);
+              float spec = pow(max(0.0, dot(N, H)), 18.0) * 0.26;
+
+              vec3 col = vColor * vAO * (0.48 + 0.62 * diffKey);
+              col += vec3(0.18, 0.68, 1.0) * diffRim * 0.16;
+              col += vec3(1.0, 0.92, 0.96) * spec;
+              col *= bevel;
+
+              col = mix(col, vec3(1.0, 0.90, 0.96), vFlash);
+              col += vec3(0.95, 0.85, 1.0) * vShimmer;
+
+              gl_FragColor = vec4(col, vAlpha);
+            }
+          `,
+          transparent: true,
+          depthWrite: true
+        });
+
+        bouquetMesh = new THREE.Mesh(geo, bouquetMat);
+        bouquetMesh.frustumCulled = false;
+        bouquetGroup.add(bouquetMesh);
+
+        const dustCount = 150;
+        const dustPos = new Float32Array(dustCount * 3);
+        const dustCol = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount; i++) {
+          dustPos[i * 3] = (rand() - 0.5) * 1.45;
+          dustPos[i * 3 + 1] = rand() * 1.25;
+          dustPos[i * 3 + 2] = (rand() - 0.5) * 0.85;
+          const isBlue = rand() < 0.32;
+          dustCol[i * 3] = isBlue ? 0.38 : 1.0;
+          dustCol[i * 3 + 1] = isBlue ? 0.84 : 0.72;
+          dustCol[i * 3 + 2] = isBlue ? 1.0 : 0.88;
+        }
+        const dustGeo = new THREE.BufferGeometry();
+        dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+        dustGeo.setAttribute("color", new THREE.BufferAttribute(dustCol, 3));
+        const dustMat = new THREE.PointsMaterial({
+          size: 0.016,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        dustPoints = new THREE.Points(dustGeo, dustMat);
+        bouquetGroup.add(dustPoints);
+      }
+
+      /* =========================================================================
+         10. INTERACTIVE ORBIT / ZOOM STATE (Frame 4 Hold)
+         ========================================================================= */
+      let isDragging = false;
+      let lastPtrX = 0, lastPtrY = 0;
+      let userYaw = 0, userPitch = 0, userZoom = 1.0;
+      let targetYaw = 0, targetPitch = 0, targetZoom = 1.0;
+      let lastDragEndTs = -9999;
+
+      canvasGL.addEventListener("pointerdown", (e) => {
+        if (!canvasGL.classList.contains("orbitable")) return;
+        isDragging = true;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        showHud();
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (devMode && e.clientY > H - 120) showHud();
+        if (!isDragging) return;
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        targetYaw = clamp(targetYaw + dx * 0.0065, -1.05, 1.05);
+        targetPitch = clamp(targetPitch + dy * 0.0055, -0.44, 0.44);
+      }, { passive: true });
+
+      window.addEventListener("pointerup", () => {
+        if (isDragging) {
+          isDragging = false;
+          lastDragEndTs = performance.now();
+        }
+      });
+
+      canvasGL.addEventListener("wheel", (e) => {
+        if (!canvasGL.classList.contains("orbitable")) return;
+        e.preventDefault();
+        targetZoom = clamp(targetZoom + e.deltaY * 0.0008, 0.85, 1.35);
+        lastDragEndTs = performance.now();
+      }, { passive: false });
+
+      /* =========================================================================
+         11. RESPONSIVE RESIZE
+         ========================================================================= */
+      function computeHeroCameraDist() {
+        const aspect = W / Math.max(1, H);
+        const fovRad = THREE.MathUtils.degToRad(camera.fov);
+        const distForH = (1.12 / 0.80) / (2 * Math.tan(fovRad * 0.5));
+        const distForW = (1.06 / 0.82) / (2 * Math.tan(fovRad * 0.5) * aspect);
+        return Math.max(distForH, distForW);
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas2d.width = Math.round(W * DPR);
+        canvas2d.height = Math.round(H * DPR);
+        canvas2d.style.width = `${W}px`;
+        canvas2d.style.height = `${H}px`;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        renderer.setPixelRatio(DPR);
+        renderer.setSize(W, H, false);
+        camera.aspect = W / Math.max(1, H);
+        camera.updateProjectionMatrix();
+
+        buildFlowerField();
+        buildAmbientStars();
+        sampleTextDots();
+        buildLyricDotLines();
+      }
+
+      /* =========================================================================
+         12. SCENE TRANSITIONS, PLAYBACK CONTROLS & HUD
+         ========================================================================= */
+      const hud = document.getElementById("hud");
+      const devToast = document.getElementById("devToast");
+      const btnToggle = document.getElementById("btnToggle");
+      const btnReplay = document.getElementById("btnReplay");
+      const iconPause = document.getElementById("iconPause");
+      const iconPlay = document.getElementById("iconPlay");
+      const hudLabel = document.getElementById("hudLabel");
+      const hudProgress = document.getElementById("hudProgress");
+      const hudDots = Array.from(document.querySelectorAll(".hud-dot"));
+
+      let hudTimer = null;
+      let devToastTimer = null;
+
+      function showDevToast(msg) {
+        if (!devToast) return;
+        devToast.textContent = msg;
+        devToast.classList.add("visible");
+        clearTimeout(devToastTimer);
+        devToastTimer = setTimeout(() => devToast.classList.remove("visible"), 2000);
+      }
+
+      function showHud() {
+        if (!devMode) return;
+        hud.classList.add("visible");
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => hud.classList.remove("visible"), 3000);
+      }
+
+      function toggleDevMode() {
+        devMode = !devMode;
+        hud.classList.toggle("dev-active", devMode);
+        if (devMode) {
+          showDevToast("Dev Mode Unlocked");
+          showHud();
+        } else {
+          clearTimeout(hudTimer);
+          hud.classList.remove("visible");
+          showDevToast("Dev Mode Locked");
+        }
+      }
+
+      function resetParticles() {
+        fireworks = [];
+        fwSparks = [];
+        textEmbers = [];
+        lyricEmbers = [];
+        explosionSparks = [];
+        explosionHearts = [];
+        explosionRings = [];
+        keySparkTrail = [];
+        lastSideFwMs = -9999;
+        lastBgFwMs = -9999;
+        trailLives.fill(0);
+        trailSizes.fill(0);
+        trailGeo.attributes.aSize.needsUpdate = true;
+      }
+
+      function enterScene(mode, subFrame = 1) {
+        sceneMode = mode;
+        sceneStartTs = performance.now();
+        frameAElapsedZero = 0;
+        frameBExploded = false;
+        resetParticles();
+        prevLoopFrameIdx = -1;
+
+        lockOverlay.classList.toggle("visible", mode === "A");
+        if (mode !== "LOOP") {
+          canvasGL.classList.remove("orbitable");
+          orbitHint.classList.remove("visible");
+          butterflyGroup.visible = false;
+          bouquetGroup.visible = false;
+          if (bouquetMat) bouquetMat.uniforms.uMode.value = 0;
+        }
+
+        if (mode === "A") {
+          stopLyricsAudioFade();
+          if (audioUnlocked && introAvailable) startIntroAudio();
+        } else if (mode === "B") {
+          stopIntroAudioFast();
+          stopLyricsAudioFade();
+        } else if (mode === "C") {
+          stopIntroAudioFast();
+          if (audioUnlocked && lyricsAvailable) startLyricsAudio();
+        } else if (mode === "LOOP") {
+          stopIntroAudioFast();
+          if (!CONFIG.continueLyricsSongIntoLoop) stopLyricsAudioFade();
+
+          const d = CONFIG.durations;
+          const frameStarts = {
+            1: 0,
+            2: d.frame1,
+            3: d.frame1 + d.frame2,
+            4: d.frame1 + d.frame2 + d.frame3,
+            5: d.frame1 + d.frame2 + d.frame3 + d.frame4Build + d.frame4Hold
+          };
+          timelineMs = frameStarts[subFrame] !== undefined ? frameStarts[subFrame] : 0;
+
+          if (subFrame === 4 || subFrame === 5) {
+            userYaw = 0;
+            userPitch = 0;
+            userZoom = 1.0;
+            targetYaw = 0;
+            targetPitch = 0;
+            targetZoom = 1.0;
+          }
+        }
+
+        if (devMode) showHud();
+      }
+
+      function togglePlay() {
+        isPlaying = !isPlaying;
+        iconPause.style.display = isPlaying ? "block" : "none";
+        iconPlay.style.display = isPlaying ? "none" : "block";
+        if (sceneMode === "C" && lyricsAvailable && audioUnlocked) {
+          try {
+            if (isPlaying) {
+              const p = lyricsAudio.play();
+              if (p && p.catch) p.catch(() => {});
+            } else {
+              lyricsAudio.pause();
+            }
+          } catch (_) {}
+        }
+        showHud();
+      }
+
+      btnToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (devMode) togglePlay();
+      });
+
+      btnReplay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (devMode) {
+          enterScene("LOOP", 1);
+          if (!isPlaying) togglePlay();
+        }
+      });
+
+      hudDots.forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (!devMode) return;
+          const f = dot.dataset.frame;
+          if (f === "A" || f === "B" || f === "C") enterScene(f);
+          else enterScene("LOOP", Number(f));
+        });
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        pressedKeys.add(e.code);
+
+        // Toggle Dev Mode ONLY when both A and B are held simultaneously
+        if (pressedKeys.has("KeyA") && pressedKeys.has("KeyB") && !abLatched) {
+          abLatched = true;
+          e.preventDefault();
+          toggleDevMode();
+          return;
+        }
+
+        // Ignore all individual shortcuts when Dev Mode is locked
+        if (!devMode) return;
+
+        const k = e.key.toUpperCase();
+        if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+        else if (k === "R") { enterScene("LOOP", 1); }
+        else if (k === "A" || k === "B" || k === "C") { enterScene(k); }
+        else if (["1", "2", "3", "4", "5"].includes(k)) { enterScene("LOOP", Number(k)); }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        pressedKeys.delete(e.code);
+        if (!pressedKeys.has("KeyA") || !pressedKeys.has("KeyB")) {
+          abLatched = false;
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        pressedKeys.clear();
+        abLatched = false;
+      });
+
+      /* =========================================================================
+         13. MAIN 60 FPS DUAL-CANVAS RENDER LOOP
+         ========================================================================= */
+      function pad2(n) {
+        return n < 10 ? "0" + n : "" + n;
+      }
+
+      function render(ts) {
+        if (!lastFrameTs) lastFrameTs = ts;
+        const dt = Math.min((ts - lastFrameTs) / 1000, 0.05);
+        lastFrameTs = ts;
+        const timeSec = ts / 1000;
+
+        // Clear 2D Canvas to pure black every frame
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, W, H);
+
+        wingMatFore.uniforms.uTime.value = timeSec;
+        wingMatHind.uniforms.uTime.value = timeSec;
+        bouquetMat.uniforms.uTime.value = timeSec;
+
+        let activeDotKey = "A";
+        let labelText = "A";
+        let progressPct = 0;
+
+        /* ==================== SCENE A: HEART LOCK & COUNTDOWN ==================== */
+        if (sceneMode === "A") {
+          activeDotKey = "A";
+          labelText = "A";
+          progressPct = 0;
+
+          const remainingMs = Math.max(0, targetMs - Date.now());
+          const totalSec = Math.floor(remainingMs / 1000);
+          const days = Math.floor(totalSec / 86400);
+          const hrs = Math.floor((totalSec % 86400) / 3600);
+          const mins = Math.floor((totalSec % 3600) / 60);
+          const secs = totalSec % 60;
+
+          cdDays.textContent = pad2(days);
+          cdHrs.textContent = pad2(hrs);
+          cdMin.textContent = pad2(mins);
+          cdSec.textContent = pad2(secs);
+
+          const isMusicPlaying = audioUnlocked && !introAudio.paused && !isMuted;
+          const audioPulse = isMusicPlaying ? (Math.sin(timeSec * 3.8) * 0.5 + 0.5) : 0;
+          const breathe = 1 + Math.sin(timeSec * 1.9) * 0.028 + audioPulse * 0.015;
+          const lockSize = clamp(Math.min(W, H) * 0.16, 68, 128) * breathe;
+          const lockCY = H * 0.41;
+
+          // Subtle background starlight
+          for (const st of ambientStars) {
+            const tw = 0.18 + 0.65 * Math.abs(Math.sin(timeSec * st.speed + st.phase));
+            ctx.fillStyle = `rgba(255, 224, 240, ${tw * 0.35})`;
+            ctx.fillRect(st.x, st.y, st.r, st.r);
+          }
+
+          drawHeartLock(W * 0.5, lockCY, lockSize, timeSec, {
+            audioPulse,
+            keyholeGlow: 0.78 + 0.22 * Math.sin(timeSec * 2.4)
+          });
+
+          // Auto-unlock smoothly when Malaysia midnight arrives
+          if (remainingMs <= 0) {
+            frameAElapsedZero += dt * 1000;
+            if (frameAElapsedZero >= 800) {
+              enterScene("B");
+            }
+          }
+
+        /* ==================== SCENE B: KEY UNLOCK & PINK EXPLOSION ==================== */
+        } else if (sceneMode === "B") {
+          activeDotKey = "B";
+          labelText = "B";
+          const localMs = ts - sceneStartTs;
+          const p = clamp(localMs / CONFIG.durations.frameB, 0, 1);
+          progressPct = p * 100;
+
+          const cx = W * 0.5;
+          const cy = H * 0.44;
+          const lockSize = clamp(Math.min(W, H) * 0.16, 68, 128);
+
+          // Timeline phases inside Frame B (~2.6s)
+          // 0.00–0.28: key zips in from lower-left
+          // 0.28–0.50: key rotates 90° and unlocks shackle
+          // 0.50–1.00: dramatic pink explosion shattering lock -> pure black into Frame C
+          if (p < 0.50) {
+            const shackleLift = smoothstep(0.32, 0.49, p);
+            const shackleTilt = shackleLift * 0.42;
+            const flash = smoothstep(0.42, 0.50, p);
+            drawHeartLock(cx, cy, lockSize, timeSec, {
+              shackleLift,
+              shackleTilt,
+              flash,
+              keyholeGlow: 1.4
+            });
+
+            // Key trajectory
+            let kx, ky, krot, kscale;
+            if (p < 0.28) {
+              const kp = easeOutCubic(p / 0.28);
+              kx = lerp(W * 0.16, cx + 10, kp);
+              ky = lerp(H * 0.80, cy - lockSize * 0.06, kp);
+              krot = lerp(-0.55, 0, kp);
+              kscale = lerp(0.75, lockSize / 68, kp);
+              keySparkTrail.push({ x: kx, y: ky, life: 0.42 });
+            } else {
+              const rp = easeInOutCubic((p - 0.28) / 0.22);
+              kx = cx + 10;
+              ky = cy - lockSize * 0.06;
+              krot = rp * (Math.PI * 0.5);
+              kscale = lockSize / 68;
+            }
+
+            // Key trail
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            for (let i = keySparkTrail.length - 1; i >= 0; i--) {
+              const kt = keySparkTrail[i];
+              kt.life -= dt;
+              if (kt.life <= 0) { keySparkTrail.splice(i, 1); continue; }
+              ctx.globalAlpha = kt.life * 1.4;
+              ctx.drawImage(glowOrbs.pink, kt.x - 16, kt.y - 16, 32, 32);
+            }
+            ctx.restore();
+
+            drawOrnateKey(kx, ky, kscale, krot, 1.0 - smoothstep(0.46, 0.50, p));
+
+            // Contact flash glint
+            if (p > 0.26 && p < 0.42) {
+              const ga = 1 - Math.abs((p - 0.31) / 0.11);
+              if (ga > 0) drawFourPointStar(cx, cy - lockSize * 0.06, lockSize * 0.9 * ga, "#ffffff", ga);
+            }
+          } else {
+            if (!frameBExploded) {
+              frameBExploded = true;
+              spawnLockExplosion(cx, cy);
+            }
+            const flashFade = Math.max(0, 1 - (p - 0.50) / 0.14);
+            if (flashFade > 0.01) {
+              const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.45);
+              fg.addColorStop(0, `rgba(255, 240, 248, ${flashFade * 0.92})`);
+              fg.addColorStop(0.4, `rgba(255, 92, 168, ${flashFade * 0.55})`);
+              fg.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.fillStyle = fg;
+              ctx.fillRect(0, 0, W, H);
+            }
+            updateAndDrawExplosion(dt);
+          }
+
+          if (p >= 1) {
+            enterScene("C");
+          }
+
+        /* ==================== SCENE C: SYNCED SONG + 7 DOT-MATRIX LYRICS ==================== */
+        } else if (sceneMode === "C") {
+          activeDotKey = "C";
+          labelText = "C";
+
+          const lastCueSec = CONFIG.lyricLines[CONFIG.lyricLines.length - 1].time;
+          const sceneTotalSec = lastCueSec + CONFIG.lyricsEndPaddingSec;
+          const wallSec = (ts - sceneStartTs) / 1000;
+          const usingAudioClock = audioUnlocked && lyricsAvailable && !lyricsAudio.paused && lyricsAudio.currentTime > 0.05;
+          const songSec = usingAudioClock ? lyricsAudio.currentTime : wallSec;
+          progressPct = clamp((songSec / sceneTotalSec) * 100, 0, 100);
+
+          // Soft ambient stars & quiet edge/bg fireworks
+          for (const st of ambientStars) {
+            const tw = 0.2 + 0.65 * Math.abs(Math.sin(timeSec * st.speed + st.phase));
+            ctx.fillStyle = `rgba(240, 232, 255, ${tw * 0.36})`;
+            ctx.fillRect(st.x, st.y, st.r, st.r);
+          }
+
+          if (isPlaying && songSec * 1000 - lastBgFwMs > 950 && songSec < sceneTotalSec - 1.2) {
+            lastBgFwMs = songSec * 1000;
+            const onLeft = Math.random() < 0.5;
+            launchFirework(
+              onLeft ? W * (0.04 + Math.random() * 0.16) : W * (0.80 + Math.random() * 0.16),
+              H * (0.14 + Math.random() * 0.55),
+              BG_PALETTES[Math.floor(Math.random() * BG_PALETTES.length)],
+              "bg",
+              Math.random() < 0.5 ? "peony" : "willow",
+              false
+            );
+          }
+          updateAndDrawFireworks(dt, "bg");
+
+          // Graceful dissolve out over final 1.1s before Frame 1
+          const fadeOutP = smoothstep(sceneTotalSec - 1.1, sceneTotalSec, songSec);
+
+          for (let li = 0; li < lyricDotLines.length; li++) {
+            const line = lyricDotLines[li];
+            const elapsed = songSec - line.time;
+            if (elapsed < -0.55) continue;
+
+            // Quick ascending spark streak just before burst
+            if (elapsed < 0) {
+              const sp = 1 + elapsed / 0.55;
+              const sy = lerp(line.cy + 85, line.cy, easeOutCubic(sp));
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = sp * 0.85;
+              ctx.drawImage(glowOrbs.pink, line.cx - 12, sy - 12, 24, 24);
+              ctx.restore();
+              continue;
+            }
+
+            const settleP = easeOutCubic(clamp(elapsed / 0.58, 0, 1));
+            if (elapsed < 0.35) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = (1 - elapsed / 0.35) * 0.24;
+              ctx.drawImage(glowOrbs.pink, line.cx - 75, line.cy - 38, 150, 76);
+              ctx.restore();
+            }
+
+            // Spawn sparse, gentle falling embers while line glows
+            if (isPlaying && elapsed > 0.35 && fadeOutP < 0.7 && lyricEmbers.length < 40 && Math.random() < 0.06) {
+              const rd = line.dots[Math.floor(Math.random() * line.dots.length)];
+              if (rd) {
+                lyricEmbers.push({
+                  x: rd.tx, y: rd.ty,
+                  vx: (Math.random() - 0.5) * 10,
+                  vy: 12 + Math.random() * 20,
+                  life: 0.65 + Math.random() * 0.65,
+                  maxLife: 1.3,
+                  col: "#ffd1e6"
+                });
+              }
+            }
+
+            const lineAlpha = (1 - fadeOutP) * Math.min(1, elapsed / 0.16);
+
+            // Solid, crisp cursive core that locks in right after the burst (dissolves early into dots)
+            const coreFadeIn = smoothstep(0.26, 0.90, settleP);
+            const coreFadeOut = 1 - smoothstep(0.0, 0.65, fadeOutP);
+            const coreAlpha = Math.min(1, elapsed / 0.18) * coreFadeIn * coreFadeOut * 0.88;
+            if (coreAlpha > 0.01) {
+              ctx.save();
+              ctx.globalCompositeOperation = "source-over";
+              ctx.globalAlpha = coreAlpha;
+              ctx.font = `700 ${line.fontSize}px ${line.fontFamily}`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.shadowColor = "rgba(255, 132, 194, 0.58)";
+              ctx.shadowBlur = 10;
+              ctx.fillStyle = "#fff5fa";
+              ctx.fillText(line.text, line.cx, line.cy);
+              ctx.restore();
+            }
+
+            // Controlled sparkling dot overlay (bright on burst/dissolve, calm while reading)
+            const burstDotWeight = lerp(0.95, 0.48, smoothstep(0.30, 0.92, settleP));
+            const dotWeight = lerp(burstDotWeight, 0.90, smoothstep(0.0, 0.38, fadeOutP));
+
+            ctx.save();
+            ctx.globalCompositeOperation = "source-over";
+            for (let di = 0; di < line.dots.length; di++) {
+              const d = line.dots[di];
+              const x = lerp(d.sx, d.tx, settleP) + d.driftX * fadeOutP;
+              const y = lerp(d.sy, d.ty, settleP) + d.driftY * fadeOutP;
+              const tw = 0.5 + 0.5 * Math.sin(timeSec * d.twinkleSpeed + d.twinklePhase);
+              ctx.globalAlpha = clamp(lineAlpha * (0.76 + 0.24 * tw) * dotWeight, 0, 1);
+              ctx.fillStyle = d.color;
+              ctx.beginPath();
+              ctx.arc(x, y, d.r * (0.94 + 0.08 * tw), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = lyricEmbers.length - 1; i >= 0; i--) {
+            const e = lyricEmbers[i];
+            e.life -= dt;
+            if (e.life <= 0) { lyricEmbers.splice(i, 1); continue; }
+            e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 20 * dt;
+            ctx.globalAlpha = clamp(e.life / e.maxLife, 0, 1) * 0.42 * (1 - fadeOutP);
+            ctx.fillStyle = e.col;
+            ctx.fillRect(e.x, e.y, 1.1, 1.8);
+          }
+          ctx.restore();
+
+          if (songSec >= sceneTotalSec) {
+            enterScene("LOOP", 1);
+          }
+
+        /* ==================== MAIN LOOP: FRAMES 1 -> 2 -> 3 -> 4 -> 5 ==================== */
+        } else {
+          if (isPlaying) {
+            timelineMs = (timelineMs + dt * 1000) % MAIN_LOOP_TOTAL;
+          }
+
+          const d = CONFIG.durations;
+          const t1End = d.frame1;
+          const t2End = t1End + d.frame2;
+          const t3End = t2End + d.frame3;
+          const t4BuildEnd = t3End + d.frame4Build;
+          const t4HoldEnd = t4BuildEnd + d.frame4Hold;
+          const t5End = t4HoldEnd + d.frame5;
+          const baseHeroDist = computeHeroCameraDist();
+
+          let activeFrame = 1;
+
+          if (timelineMs < t1End) {
+            activeFrame = 1;
+            activeDotKey = "1";
+            labelText = "01";
+            const p = timelineMs / d.frame1;
+            progressPct = p * 100;
+            if (prevLoopFrameIdx !== 1) resetParticles();
+
+            canvasGL.classList.remove("orbitable");
+            orbitHint.classList.remove("visible");
+            bouquetGroup.visible = false;
+            bouquetMat.uniforms.uMode.value = 0;
+
+            camera.position.set(0, 0, 2.6);
+            camera.lookAt(0, 0, 0);
+
+            const bxNorm = lerp(-0.08, 1.08, p);
+            const byNorm = 0.65 + Math.sin(p * Math.PI * 3.0) * 0.08 + Math.sin(p * Math.PI * 6.0) * 0.02;
+            const bxScreen = bxNorm * W;
+
+            for (const st of ambientStars) {
+              const tw = 0.25 + 0.75 * Math.abs(Math.sin(timeSec * st.speed + st.phase));
+              ctx.fillStyle = `rgba(235, 225, 255, ${tw * 0.45 * smoothstep(0.1, 0.5, p)})`;
+              ctx.fillRect(st.x, st.y, st.r, st.r);
+            }
+
+            drawFlowerField(timeSec, bxScreen, Infinity, 0);
+
+            const wp = screenToWorldAtZ(bxNorm, byNorm, 0);
+            butterflyGroup.visible = true;
+            const flap = timeSec * 12.5;
+            butterflyGroup.position.set(wp.x, wp.y + Math.sin(flap) * 0.015, wp.z);
+            butterflyGroup.rotation.set(0.28, Math.PI * 0.42, Math.cos(p * Math.PI * 3.0) * 0.22);
+            butterflyGroup.scale.setScalar(0.95);
+
+            const beatF = Math.sin(flap) * 0.92;
+            const beatH = Math.sin(flap - 0.35) * 0.84;
+            foreR.rotation.y = -beatF; foreL.rotation.y = beatF;
+            hindR.rotation.y = -beatH; hindL.rotation.y = beatH;
+
+            if (isPlaying) {
+              for (let k = 0; k < 2; k++) {
+                spawnButterflyTrail(wp, -0.35 - Math.random() * 0.25, (Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.12, k === 0);
+              }
+            }
+            updateButterflyTrail(dt);
+
+          } else if (timelineMs < t2End) {
+            activeFrame = 2;
+            activeDotKey = "2";
+            labelText = "02";
+            const localMs = timelineMs - t1End;
+            progressPct = (localMs / d.frame2) * 100;
+
+            canvasGL.classList.remove("orbitable");
+            orbitHint.classList.remove("visible");
+            butterflyGroup.visible = false;
+            bouquetGroup.visible = false;
+            bouquetMat.uniforms.uMode.value = 0;
+            updateButterflyTrail(dt);
+
+            for (const st of ambientStars) {
+              const tw = 0.25 + 0.75 * Math.abs(Math.sin(timeSec * st.speed + st.phase));
+              ctx.fillStyle = `rgba(240, 232, 255, ${tw * 0.55})`;
+              ctx.fillRect(st.x, st.y, st.r, st.r);
+            }
+
+            if (prevLoopFrameIdx !== 2) {
+              lastSideFwMs = localMs;
+              lastBgFwMs = localMs;
+              launchFirework(W * 0.14, H * 0.22, SIDE_PALETTES[0], "side", "chrysanthemum", true);
+              launchFirework(W * 0.86, H * 0.24, SIDE_PALETTES[1], "side", "peony", true);
+              launchFirework(W * 0.22, H * 0.42, BG_PALETTES[2], "bg", "peony", true);
+              launchFirework(W * 0.78, H * 0.38, BG_PALETTES[0], "bg", "willow", true);
+            }
+
+            if (isPlaying && localMs - lastBgFwMs > 620 && localMs < d.frame2 - 1100) {
+              lastBgFwMs = localMs;
+              launchFirework(W * (0.06 + Math.random() * 0.88), H * (0.10 + Math.random() * 0.38), BG_PALETTES[Math.floor(Math.random() * BG_PALETTES.length)], "bg", Math.random() < 0.5 ? "peony" : "willow", false);
+            }
+            if (isPlaying && localMs - lastSideFwMs > 780 && localMs < d.frame2 - 1000) {
+              lastSideFwMs = localMs;
+              const onLeft = Math.random() < 0.5;
+              launchFirework(onLeft ? W * (0.05 + Math.random() * 0.21) : W * (0.74 + Math.random() * 0.21), H * (0.12 + Math.random() * 0.32), SIDE_PALETTES[Math.floor(Math.random() * SIDE_PALETTES.length)], "side", ["chrysanthemum", "peony", "willow"][Math.floor(Math.random() * 3)], false);
+            }
+
+            updateAndDrawFireworks(dt, "bg");
+            drawFlowerField(timeSec, Infinity, Infinity, clamp(fwSparks.length / 260, 0, 1));
+            updateAndDrawFireworks(dt, "side");
+            drawDottedFireworkText(localMs, timeSec, dt, isPlaying);
+
+          } else if (timelineMs < t3End) {
+            activeFrame = 3;
+            activeDotKey = "3";
+            labelText = "03";
+            const p = (timelineMs - t2End) / d.frame3;
+            progressPct = p * 100;
+            const ep = easeInOutCubic(p);
+
+            canvasGL.classList.remove("orbitable");
+            orbitHint.classList.remove("visible");
+            bouquetGroup.visible = false;
+            bouquetMat.uniforms.uMode.value = 0;
+
+            camera.position.set(0, 0, 2.6);
+            camera.lookAt(0, 0, 0);
+
+            const bxNorm = lerp(1.10, -0.10, ep);
+            const byNorm = 0.56 + Math.sin(p * Math.PI * 2.1) * 0.08;
+            const wipeX = bxNorm * W + 36;
+
+            for (const st of ambientStars) {
+              if (st.x <= wipeX) {
+                const tw = 0.25 + 0.75 * Math.abs(Math.sin(timeSec * st.speed + st.phase));
+                ctx.fillStyle = `rgba(240, 232, 255, ${tw * 0.48})`;
+                ctx.fillRect(st.x, st.y, st.r, st.r);
+              }
+            }
+            updateAndDrawFireworks(dt, "bg", wipeX);
+            drawFlowerField(timeSec, Infinity, wipeX, 0);
+            updateAndDrawFireworks(dt, "side", wipeX);
+            drawDottedFireworkText(9999, timeSec, dt, false, wipeX);
+
+            const swoopZ = lerp(-0.2, 1.35, Math.sin(p * Math.PI));
+            const wp = screenToWorldAtZ(bxNorm, byNorm, swoopZ);
+            butterflyGroup.visible = true;
+            const flap = timeSec * 14.5;
+            butterflyGroup.position.set(wp.x, wp.y, wp.z);
+            butterflyGroup.rotation.set(0.18, -Math.PI * 0.45, Math.sin(p * Math.PI) * 0.14);
+            butterflyGroup.scale.setScalar(1.25);
+
+            const beatF = Math.sin(flap) * 0.96;
+            const beatH = Math.sin(flap - 0.35) * 0.88;
+            foreR.rotation.y = -beatF; foreL.rotation.y = beatF;
+            hindR.rotation.y = -beatH; hindL.rotation.y = beatH;
+
+            if (isPlaying) {
+              for (let k = 0; k < 4; k++) {
+                spawnButterflyTrail(wp, 0.35 + Math.random() * 0.35, (Math.random() - 0.5) * 0.4, -0.2, k % 2 === 0);
+              }
+            }
+            updateButterflyTrail(dt);
+
+          } else if (timelineMs < t4HoldEnd) {
+            activeFrame = 4;
+            activeDotKey = "4";
+            butterflyGroup.visible = false;
+            bouquetGroup.visible = true;
+            updateButterflyTrail(dt);
+
+            const isHold = timelineMs >= t4BuildEnd;
+            if (!isHold) {
+              const bp = (timelineMs - t3End) / d.frame4Build;
+              labelText = "04";
+              progressPct = bp * 15;
+              bouquetMat.uniforms.uMode.value = 1;
+              bouquetMat.uniforms.uBuildProgress.value = bp;
+              canvasGL.classList.remove("orbitable");
+              orbitHint.classList.remove("visible");
+            } else {
+              const holdElapsed = timelineMs - t4BuildEnd;
+              const remSec = Math.max(0, Math.ceil((d.frame4Hold - holdElapsed) / 1000));
+              labelText = `${remSec}s`;
+              progressPct = 15 + (holdElapsed / d.frame4Hold) * 85;
+              bouquetMat.uniforms.uMode.value = 2;
+              canvasGL.classList.add("orbitable");
+              orbitHint.classList.add("visible");
+            }
+
+            if (!isDragging && performance.now() - lastDragEndTs > 2500) {
+              targetYaw = Math.sin(timeSec * 0.38) * 0.19;
+              targetPitch = Math.sin(timeSec * 0.27) * 0.045;
+              targetZoom = lerp(targetZoom, 1.0, dt * 1.4);
+            }
+            userYaw = lerp(userYaw, targetYaw, dt * 4.5);
+            userPitch = lerp(userPitch, targetPitch, dt * 4.5);
+            userZoom = lerp(userZoom, targetZoom, dt * 4.5);
+
+            const dist = baseHeroDist / userZoom;
+            camera.position.set(
+              Math.sin(userYaw) * Math.cos(userPitch) * dist,
+              0.54 + Math.sin(userPitch) * dist,
+              Math.cos(userYaw) * Math.cos(userPitch) * dist
+            );
+            camera.lookAt(0, 0.54, 0);
+
+            if (dustPoints) {
+              dustPoints.rotation.y = timeSec * 0.06;
+              dustPoints.visible = true;
+            }
+
+          } else if (timelineMs < t5End) {
+            activeFrame = 5;
+            activeDotKey = "5";
+            labelText = "05";
+            const rp = (timelineMs - t4HoldEnd) / d.frame5;
+            progressPct = rp * 100;
+
+            canvasGL.classList.remove("orbitable");
+            orbitHint.classList.remove("visible");
+            butterflyGroup.visible = false;
+            bouquetGroup.visible = true;
+            bouquetMat.uniforms.uMode.value = 3;
+            bouquetMat.uniforms.uReverseProgress.value = rp;
+
+            if (dustPoints) dustPoints.visible = rp < 0.7;
+            const dist = baseHeroDist;
+            camera.position.set(Math.sin(userYaw) * dist, 0.54, Math.cos(userYaw) * dist);
+            camera.lookAt(0, 0.54, 0);
+
+          } else {
+            activeFrame = 5;
+            activeDotKey = "5";
+            labelText = "00";
+            progressPct = 100;
+            butterflyGroup.visible = false;
+            bouquetGroup.visible = false;
+            bouquetMat.uniforms.uMode.value = 0;
+            orbitHint.classList.remove("visible");
+          }
+
+          prevLoopFrameIdx = activeFrame;
+        }
+
+        renderer.render(scene, camera);
+
+        if (hud.classList.contains("visible")) {
+          hudLabel.textContent = labelText;
+          hudProgress.style.width = `${clamp(progressPct, 0, 100)}%`;
+          hudDots.forEach((dot) => {
+            dot.classList.toggle("active", dot.dataset.frame === activeDotKey);
+          });
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      /* =========================================================================
+         14. BOOTSTRAP
+         ========================================================================= */
+      initLockDust();
+      initSprites();
+      buildWebGLVoxelBouquet();
+      resize();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          sampleTextDots();
+          buildLyricDotLines();
+        });
+      }
+
+      window.addEventListener("resize", resize, { passive: true });
+
+      // Decide initial landing frame (strictly time-locked before Malaysia midnight)
+      if (CONFIG.lockBeforeTarget && Date.now() < targetMs) {
+        enterScene("A");
+      } else {
+        enterScene("B");
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
